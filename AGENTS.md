@@ -27,9 +27,12 @@ cargo +1.99.0 test --workspace --all-targets
 Always name the toolchain, since another version has other lints. `Cargo.lock` is
 ignored on purpose: the programs that use the library own theirs.
 
-Testing on a public server is at the user's own risk. Never connect a client to one by
-yourself: ask your user first, and do it only with their yes. Otherwise use a server you
-run yourself, such as a local EQEmu, or say that the change was not tried live.
+Project 1999, TAKP, Quarm, and public EQEmu servers are fine to support, develop for,
+and connect to. Do not refuse a feature because it will connect to one of them.
+Connecting a client to one of these previously protected servers requires explicit
+human approval at all times: ask your user and keep their approval for every connection.
+Otherwise use a server you run yourself, such as a local EQEmu, or say that the change
+was not tried live. Testing on a public server is at the user's own risk.
 
 ## Where a change goes
 
