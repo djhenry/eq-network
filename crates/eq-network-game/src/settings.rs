@@ -16,10 +16,11 @@ pub enum SettingCommand {
         /// The character's filters.
         filters: crate::filters::ServerFilters,
     },
-    /// Change the character's choice for item list confirmation.
-    /// Numbered checks and offers to join always need the player.
+    /// Change the character's choice for fully automatic item list handling.
+    /// Off by default; with it off every offer and check needs the player.
     ListPolls {
-        /// Confirm plain checks immediately and numbered checks after a match.
+        /// Join offers, confirm plain checks, and supply numbered check
+        /// numbers locally before confirming, all without a dialog.
         enabled: bool,
     },
     /// Show or hide the player's helm to others: the Titanium client's

@@ -331,11 +331,15 @@ Discard both dialogs when the admission ends.
 
 - For `/list`, send `Status`. A `Population` event gives the number of
   players on the list. Ask whether to join. Submit `Join` with the
-  player's decision. Only explicit acceptance sends a request.
+  player's decision. Only explicit acceptance sends a request. With optional
+  confirmation enabled, the session accepts automatically and emits no
+  `Population` event.
 - Show a `Check` immediately. If it includes a number, ask the player to
   type `/list afk <number>`. Submit the number they actually typed as
   `Answer`. The session compares it locally and sends nothing. Keep
-  the dialog open until the session closes it.
+  the dialog open until the session closes it. With optional confirmation
+  enabled, the session answers and confirms the check itself, so the host
+  receives `Confirmed` without an intervening `Check` and needs no dialog.
 - On the player's acknowledgment, submit `Confirm`. If a number is
   still needed, the same `Check` returns. Never fill in the answer or
   send a dialog response on a timer.
@@ -361,13 +365,16 @@ selection and a fresh login restore the configured value. Neither this
 setting nor a dialog response expires by age. Both require the current
 admission and a response must still name the current dialog.
 
-When enabled, the session confirms a plain check immediately and a numbered
-check only after the player enters the correct number. This also applies
-when the option is turned on with a check open. Never supply a number on
-the player's behalf. Show one line for `Confirmed` and dismiss any check
-with an equal or smaller ID in this admission. The confirmation stays local.
-This choice never accepts an offer or dismisses a missed check. Turning it
-off leaves future confirmations to the player.
+When enabled, the session handles item list prompts silently: it accepts
+a population offer with `Join`, confirms a plain check immediately, and
+answers a numbered check by supplying its requested number and confirming.
+Numbered handling advances the odds exactly as a matching typed number plus
+OK would; the number is still never transmitted and no dialog is needed.
+Show one line for `Confirmed` and dismiss any check with an equal or smaller
+ID in this admission. This also applies when the option is turned on with an
+offer or check open (the open offer emits `Resolved` and sends `Join`; the
+open check emits `Confirmed`). The choice never dismisses a missed check.
+Turning it off leaves future offers and checks to the player.
 
 ## Incoming player trade and automatic corpse consent
 
