@@ -1,5 +1,6 @@
-//! Project 1999 item lists. Only the player can join or answer a
-//! numbered check. The session never transmits the number.
+//! Project 1999 item lists. With the option off only the player joins or
+//! answers a numbered check. With it on the session joins and answers
+//! without prompts. The session never transmits the number.
 use crate::command::EncodedCommand;
 use serde::Serialize;
 
@@ -45,7 +46,8 @@ impl ItemListCommand {
 /// says nothing about the server's decision.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum ItemListEvent {
-    /// Show this offer in place of any older offer.
+    /// Show this offer in place of any older offer. The option joins
+    /// immediately instead of emitting this event.
     Population {
         /// Use this ID for the player's decision.
         prompt_id: u64,
@@ -59,8 +61,9 @@ pub enum ItemListEvent {
         /// If present, ask the player to type this number before confirming.
         number: Option<u32>,
     },
-    /// A check was confirmed by the player's explicit preference.
-    /// Supersedes any earlier check in this admission, never a join offer.
+    /// A check was automatically answered or confirmed by the player's
+    /// explicit preference. Supersedes any earlier check in this admission,
+    /// never a join offer. The host needs no prompt and may show one line.
     Confirmed {
         /// The check the host may now dismiss.
         prompt_id: u64,

@@ -302,7 +302,7 @@ fn choose(zone: &mut Admission, id: u64, enabled: bool) -> testing::Outcome<()> 
 }
 
 #[test]
-fn the_choice_is_off_by_default_and_confirms_only_the_live_plain_prompt() {
+fn the_choice_is_off_by_default_and_enabling_joins_and_confirms_open_prompts() {
     assert!(!config().answer_list_polls);
     let mut zone = Admission::new(ServerProtocol::Project1999);
     let offer = zone.population();
@@ -311,8 +311,22 @@ fn the_choice_is_off_by_default_and_confirms_only_the_live_plain_prompt() {
     let old = choose(&mut zone, 6, true);
     assert_eq!(old.sent, []);
     let enabled = choose(&mut zone, 7, true);
-    assert_eq!(enabled.sent, []);
-    assert_eq!(single(&enabled, 7), &Event::Confirmed { prompt_id });
+    packet(&enabled, [1, 1, 0, 0, 0]);
+    let events: Vec<_> = enabled
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            ClientEvent::World(WorldEvent::ItemList(event)) => Some(&event.event),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        events,
+        [
+            &Event::Resolved { prompt_id: offer },
+            &Event::Confirmed { prompt_id },
+        ]
+    );
     let duplicate = choose(&mut zone, 7, true);
     assert!(duplicate.sent.is_empty() && duplicate.events.is_empty());
     refused(
@@ -320,7 +334,7 @@ fn the_choice_is_off_by_default_and_confirms_only_the_live_plain_prompt() {
         7,
         Some(prompt_id),
     );
-    packet(
+    refused(
         &zone.act(
             7,
             Command::Join {
@@ -328,10 +342,27 @@ fn the_choice_is_off_by_default_and_confirms_only_the_live_plain_prompt() {
                 accept: true,
             },
         ),
-        [1, 1, 0, 0, 0],
+        7,
+        Some(offer),
     );
     choose(&mut zone, 7, false);
     assert_ne!(zone.check().0, prompt_id);
+}
+
+#[test]
+fn the_option_joins_and_answers_cleanly_without_visible_prompts() {
+    let mut zone = Admission::new(ServerProtocol::Project1999);
+    let enabled = choose(&mut zone, 7, true);
+    assert!(enabled.sent.is_empty() && enabled.events.is_empty());
+    let joined = zone.offer(Poll::Population { players: 9 });
+    packet(&joined, [1, 1, 0, 0, 0]);
+    assert!(joined.events.is_empty());
+    let check = zone.offer(Poll::Presence);
+    assert_eq!(
+        check.sent,
+        [] as [eq_network_game::command::EncodedCommand; 0]
+    );
+    assert!(matches!(single(&check, 7), Event::Confirmed { .. }));
 }
 
 #[test]
@@ -349,46 +380,32 @@ fn enabling_after_a_miss_does_not_confirm_the_check() {
 }
 
 #[test]
-fn the_option_confirms_a_numbered_prompt_only_after_the_player_enters_the_right_number() {
-    for enable_first in [true, false] {
-        let mut zone = Admission::new(ServerProtocol::Project1999);
-        let (prompt_id, number) = numeric(&mut zone);
-        if enable_first {
-            let set = choose(&mut zone, 7, true);
-            assert!(set.sent.is_empty() && set.events.is_empty());
-        }
-        let wrong = zone.act(
-            7,
-            Command::Answer {
-                prompt_id,
-                number: 0,
-            },
-        );
-        assert!(wrong.sent.is_empty() && wrong.events.is_empty());
-        let still_open = zone.act(7, Command::Confirm { prompt_id });
-        assert_eq!(
-            single(&still_open, 7),
-            &Event::Check {
-                prompt_id,
-                number: Some(number)
-            }
-        );
-        let typed = zone.act(7, Command::Answer { prompt_id, number });
-        let response = if enable_first {
-            typed
-        } else {
-            assert!(typed.sent.is_empty() && typed.events.is_empty());
-            choose(&mut zone, 7, true)
-        };
-        assert_eq!(response.sent, []);
-        assert_eq!(single(&response, 7), &Event::Confirmed { prompt_id });
-        refused(
-            &zone.act(7, Command::Confirm { prompt_id }),
-            7,
-            Some(prompt_id),
-        );
-        assert_eq!(zone.offer(Poll::Presence).sent, []);
-    }
+fn the_option_answers_a_live_numbered_prompt_for_the_player() {
+    let mut zone = Admission::new(ServerProtocol::Project1999);
+    let (prompt_id, number) = numeric(&mut zone);
+    assert!((1000..=9999).contains(&number));
+    let enabled = choose(&mut zone, 7, true);
+    assert_eq!(enabled.sent, []);
+    assert_eq!(single(&enabled, 7), &Event::Confirmed { prompt_id });
+    refused(
+        &zone.act(7, Command::Confirm { prompt_id }),
+        7,
+        Some(prompt_id),
+    );
+    refused(
+        &zone.act(7, Command::Answer { prompt_id, number }),
+        7,
+        Some(prompt_id),
+    );
+    let next = zone.offer(Poll::Presence);
+    assert_eq!(
+        next.sent,
+        [] as [eq_network_game::command::EncodedCommand; 0]
+    );
+    assert!(matches!(
+        single(&next, 7),
+        &Event::Confirmed { prompt_id: next_id } if next_id > prompt_id
+    ));
 }
 
 #[test]

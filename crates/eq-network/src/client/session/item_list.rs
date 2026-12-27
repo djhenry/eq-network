@@ -1,5 +1,6 @@
 //! Project 1999 item lists. Each admission gets fresh prompts and odds.
-//! A numbered check always waits for the player's own answer.
+//! A numbered check waits for the player's own answer unless the optional
+//! list confirmation supplies its number and confirms it.
 use super::{
     feature::{Feature, Handled, Out, Refused, World},
     ClientCommand, ClientEvent,
@@ -66,8 +67,9 @@ impl ItemLists {
         }
     }
 
-    // A numbered prompt is eligible only after the player has typed a match.
-    // Both paths use confirm so they advance the same odds exactly once.
+    // A plain check is ready at once. With the option on, a numbered check
+    // supplies its own number first, then confirms; both paths use answer and
+    // confirm so they advance the same odds exactly once.
     fn confirm_if_ready(&mut self, world: &World, out: &mut Out<'_, '_>) -> Result<bool> {
         if !self
             .preference
@@ -76,14 +78,18 @@ impl ItemLists {
         {
             return Ok(false);
         }
-        let Some(Check {
-            id,
-            pending: Pending::Plain | Pending::Answered,
-        }) = self.check.as_ref()
-        else {
+        let Some(check) = self.check.as_ref() else {
             return Ok(false);
         };
-        let prompt_id = *id;
+        let prompt_id = check.id;
+        match check.pending {
+            Pending::Plain | Pending::Answered => {}
+            Pending::Number(number) => {
+                self.answer(prompt_id, number)
+                    .map_err(|error| error.to_error())?;
+            }
+            Pending::Missed => return Ok(false),
+        }
         self.confirm(prompt_id).map_err(|error| error.to_error())?;
         tell(Event::Confirmed { prompt_id }, world, out)?;
         Ok(true)
@@ -199,6 +205,10 @@ impl Feature for ItemLists {
                 .ok_or_else(|| Refused::because("List confirmation is unavailable"))?;
             choice.set(enabled);
             if enabled {
+                if let Some(prompt_id) = self.offer.take() {
+                    out.send(&item_list::join())?;
+                    tell(Event::Resolved { prompt_id }, world, out)?;
+                }
                 self.confirm_if_ready(world, out)?;
             }
             return Ok(());
@@ -246,6 +256,18 @@ impl Feature for ItemLists {
         }
         match *notice {
             Poll::Population { players } => {
+                if self
+                    .preference
+                    .as_ref()
+                    .is_some_and(|setting| setting.get())
+                {
+                    let prompt_id = self.offer.take();
+                    out.send(&item_list::join())?;
+                    if let Some(prompt_id) = prompt_id {
+                        tell(Event::Resolved { prompt_id }, world, out)?;
+                    }
+                    return Ok(());
+                }
                 let prompt_id = self.next_id()?;
                 self.offer = Some(prompt_id);
                 tell(Event::Population { prompt_id, players }, world, out)
@@ -319,7 +341,7 @@ mod tests {
     }
 
     #[test]
-    fn two_plain_checks_on_the_option_use_the_callback_and_a_number_still_needs_the_player() {
+    fn the_option_confirms_plain_and_numbered_checks_through_the_same_callback() {
         let mut list = ItemLists::new(Some(Rc::new(Cell::new(true))));
         assert_eq!(
             check_at_draw(&mut list, 0),
@@ -331,41 +353,29 @@ mod tests {
             Event::Confirmed { prompt_id: 2 }
         );
         assert_eq!(list.threshold, 10);
-        let Event::Check {
-            prompt_id,
-            number: Some(number),
-        } = check_at_draw(&mut list, 9)
-        else {
-            panic!("number expected")
-        };
-        assert_eq!(prompt_id, 3);
-        list.answer(prompt_id, number).unwrap();
-        assert_eq!(list.threshold, 0);
+        // Draw 9 needs a number at threshold 10: the option supplies it,
+        // resets the odds like a matching typed answer, then confirms (+5).
         assert_eq!(
-            list.confirm(prompt_id).unwrap(),
-            Event::Resolved { prompt_id }
+            check_at_draw(&mut list, 9),
+            Event::Confirmed { prompt_id: 3 }
         );
+        assert_eq!(list.threshold, 5);
         assert_eq!(
             check_at_draw(&mut list, 100),
             Event::Confirmed { prompt_id: 4 }
         );
+        assert_eq!(list.threshold, 10);
     }
 
     #[test]
     fn only_a_repeat_sends_the_fixed_action_even_with_the_option() {
         use crate::client::session::feature::testing;
         let mut list = ItemLists::new(Some(Rc::new(Cell::new(true))));
-        assert_eq!(
-            check_at_draw(&mut list, 0),
-            Event::Confirmed { prompt_id: 1 }
-        );
-        assert!(matches!(
-            check_at_draw(&mut list, 0),
-            Event::Check {
-                prompt_id: 2,
-                number: Some(_)
-            }
-        ));
+        list.serial = 1;
+        list.check = Some(Check {
+            id: 1,
+            pending: Pending::Plain,
+        });
         let world = World::new(7);
         let repeat = testing::run(|out| {
             list.presence(|| panic!("a repeat needs no draw"), &world, out)
@@ -373,11 +383,18 @@ mod tests {
         });
         assert_eq!(repeat.events.len(), 0);
         assert_eq!(repeat.sent, [item_list::repeat()]);
+        assert!(matches!(
+            list.check,
+            Some(Check {
+                pending: Pending::Missed,
+                ..
+            })
+        ));
         assert_eq!(
             check_at_draw(&mut list, 100),
-            Event::Confirmed { prompt_id: 3 }
+            Event::Confirmed { prompt_id: 2 }
         );
-        assert!(list.confirm(2).is_err());
-        assert_eq!(list.threshold, 10);
+        assert!(list.confirm(1).is_err());
+        assert_eq!(list.threshold, 5);
     }
 }
