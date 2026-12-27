@@ -9,7 +9,7 @@
 //! ([`Push`](crate::combat::Push)).
 use crate::read::{byte, half, word};
 use anyhow::{ensure, Context, Result};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub mod ranged;
 
@@ -112,7 +112,7 @@ pub struct Consideration {
 }
 
 /// Level-difference colors in the `EQEmu` con encoding.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub enum ConColor {
     /// Too low to be worth experience.
     Gray,
@@ -130,6 +130,30 @@ pub enum ConColor {
     Red,
     /// Unrecognized code, kept for diagnostics.
     Other(u32),
+}
+
+impl ConColor {
+    /// Whether this color is at or below an inclusive difficulty limit.
+    /// The order is gray, green, light blue, blue, white, yellow, red.
+    /// An unknown color on either side always fails the check.
+    #[must_use]
+    pub fn at_most(self, limit: Self) -> bool {
+        // Wire codes are not in difficulty order.
+        fn rank(color: ConColor) -> Option<u8> {
+            Some(match color {
+                ConColor::Gray => 0,
+                ConColor::Green => 1,
+                ConColor::LightBlue => 2,
+                ConColor::Blue => 3,
+                ConColor::White => 4,
+                ConColor::Yellow => 5,
+                ConColor::Red => 6,
+                ConColor::Other(_) => return None,
+            })
+        }
+
+        rank(self).zip(rank(limit)).is_some_and(|(a, b)| a <= b)
+    }
 }
 
 impl From<u32> for ConColor {
@@ -567,6 +591,42 @@ pub enum CombatAnswer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn con_limits_are_inclusive_in_difficulty_order() {
+        use ConColor::{Blue, Gray, Green, LightBlue, Red, White, Yellow};
+        let colors = [Gray, Green, LightBlue, Blue, White, Yellow, Red];
+        for (i, color) in colors.into_iter().enumerate() {
+            for (j, limit) in colors.into_iter().enumerate() {
+                assert_eq!(color.at_most(limit), i <= j, "{color:?} against {limit:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_colors_never_pass_a_limit_on_either_side() {
+        let unknown = [ConColor::Other(0), ConColor::Other(u32::MAX)];
+        for other in unknown {
+            for color in [6, 2, 18, 4, 10, 20, 15, 13]
+                .map(ConColor::from)
+                .into_iter()
+                .chain(unknown)
+            {
+                assert!(!other.at_most(color));
+                assert!(!color.at_most(other));
+            }
+        }
+    }
+
+    #[test]
+    fn con_colors_round_trip_including_unrecognized_codes() {
+        for code in [6, 2, 18, 4, 10, 15, 13, u32::MAX] {
+            let color = ConColor::from(code);
+            let value = serde_json::to_value(color).unwrap();
+            assert_eq!(serde_json::from_value::<ConColor>(value).unwrap(), color);
+        }
+        assert!(serde_json::from_str::<ConColor>(r#"{"Other":-1}"#).is_err());
+    }
 
     #[test]
     fn consider_request_and_response_use_the_28_byte_layout() {
