@@ -2358,6 +2358,12 @@ impl ServerType for EqEmuRof2 {
         offer(shared::combat(self.rules()))
     }
 
+    /// A door's table is read and a click goes out on `OP_ClickDoor`; the
+    /// cursor item is not read for `RoF2` yet, so no click carries one.
+    fn doors(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::doors(self.dialect()))
+    }
+
     /// `/who all` goes out on `OP_WhoAllRequest` and the world's answer is
     /// read in `RoF2`'s widened records.
     fn who(&self, _setup: &Setup<'_>) -> Provided {

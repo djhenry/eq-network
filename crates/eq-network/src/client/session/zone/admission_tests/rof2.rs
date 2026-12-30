@@ -497,13 +497,14 @@ const IDLE: Duration = Duration::from_millis(1500);
 const ENTRY: [u16; 5] = [0x5089, 0x35fa, 0x345d, 0x0971, 0x7dfc];
 
 /// What an admitted `RoF2` player is offered: what is built.
-const OFFERED: [Capability; 8] = [
+const OFFERED: [Capability; 9] = [
     Capability::Casting,
     Capability::Moving,
     Capability::Targeting,
     Capability::Combat,
     Capability::Talking,
     Capability::Camping,
+    Capability::Doors,
     Capability::Who,
     Capability::Posture,
 ];

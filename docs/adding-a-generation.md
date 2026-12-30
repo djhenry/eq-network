@@ -94,14 +94,17 @@ With the feature on, the state is:
   run on a RoF2 `EQEmu` world showed (`tests/live_rof2.rs`, ignored; it reads the server and
   login from `EQ_LIVE_*`). The only thing that run changed was the login info's length. The
   zone's other messages the session does not read yet are counted as gaps.
-- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers nine
-  features: the spawn table, moving, targeting, combat, casting, talking, camping, who and posture. It
+- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers ten
+  features: the spawn table, moving, targeting, combat, casting, talking, camping, doors, who and
+  posture. It
   copies no `EqEmu` rule except the stock combat rules, shared until a `RoF2` server is read.
 - Sent so far (`rof2_requests.rs`, `chat/rof2.rs`): camp, logout, sit and stand, say, shout,
   tell and the other chat channels, the player's own position on `OP_ClientUpdate`, a target
   (`OP_TargetMouse`), a consider (`OP_Consider`, exactly 20 bytes) and auto-attack
   (`OP_AutoAttack`) and a memorized gem's cast (`OP_CastSpell`, 44 bytes), all inferred from
-  `EQEmu`'s source. `/who all` goes out on `OP_WhoAllRequest` (156 bytes, 64 more than
+  `EQEmu`'s source. A door click goes out on `OP_ClickDoor` (0x3a8f, the same 16 bytes as
+  Titanium's, inferred) and carries no cursor item, as no `RoF2` inventory is read yet; it was not
+  tried live. `/who all` goes out on `OP_WhoAllRequest` (156 bytes, 64 more than
   Titanium's, with a closing scope word) and its answer (`OP_WhoAllResponse`, `rof2_who`) reads
   through Titanium's player reader with the one extra word `RoF2` writes after each line's
   string number; a live run on a `RoF2` `EQEmu` world answered with the one player online,

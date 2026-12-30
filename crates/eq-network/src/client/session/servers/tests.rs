@@ -193,8 +193,8 @@ fn the_rof2_placeholder_offers_only_what_is_built_on_its_wire() {
     assert_eq!(rof2.dialect(), GameDialect::Rof2);
     let setup = Setup::new("Tester", AutoEat::default());
     // Camping, moving, talking, posture, the spawn table, targeting, combat,
-    // casting and who are the features built for it so far.
-    assert_eq!(rof2.features(&setup).len(), 9);
+    // casting, doors and who are the features built for it so far.
+    assert_eq!(rof2.features(&setup).len(), 10);
     assert_eq!(rof2.rules().inventory_moves.value, None);
     assert_eq!(rof2.rules().chat_link_growth.value, None);
     assert!(!rof2.rules().considers_by_level.value);

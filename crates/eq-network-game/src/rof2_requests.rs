@@ -74,6 +74,8 @@ pub const CAST_OPCODE: u16 = 0x1287;
 /// spell, a 12-byte item slot, the target, two unused words and the
 /// position of a ground-targeted spell.
 const CAST_LENGTH: usize = 44;
+/// `OP_ClickDoor` (`utils/patches/patch_RoF2.conf`; inferred).
+pub const CLICK_DOOR_OPCODE: u16 = 0x3a8f;
 
 /// The player's target, or none (inferred from `EQEmu`'s source).
 ///
@@ -171,6 +173,17 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
         }
         Request::Position(sample) => position(*sample),
         Request::Who(filter) => crate::rof2_who::request(filter),
+        Request::ClickDoor { door_id, held } => {
+            let spawn = sender.spawn_id.unwrap_or(0);
+            ensure!(spawn != 0, "a door click requires an own-spawn ID");
+            // `ClickDoor_Struct` is the same 16 bytes under `RoF2`
+            // (`rof2_structs.h`; inferred), so Titanium's body goes out under
+            // `RoF2`'s opcode.
+            Ok(EncodedCommand {
+                opcode: CLICK_DOOR_OPCODE,
+                ..crate::doors::titanium_click(*door_id, spawn, *held)
+            })
+        }
         // Each command family has its own `RoF2` arm in the encoder, and
         // refuses by name where it has none.
         Request::Command(command) => {
@@ -359,5 +372,25 @@ mod tests {
         assert_eq!(packet.body[24..], [0; 20]);
         assert!(cast(0, 0, 1).is_err());
         assert!(cast(0, u32::MAX, 1).is_err());
+    }
+
+    #[test]
+    fn a_door_click_is_sixteen_bytes_under_its_own_opcode_with_the_clicker_last() {
+        let click = |held| Request::ClickDoor { door_id: 9, held };
+        let sent = encode(&click(None), PLAYER).unwrap();
+        assert_eq!(sent.opcode, 0x3a8f);
+        assert_eq!(sent.body.len(), 16);
+        assert_eq!(sent.body[0], 9);
+        assert_eq!(word(&sent.body, 4), 0, "no pick lock skill");
+        assert_eq!(word(&sent.body, 8), u32::MAX, "an empty cursor");
+        assert_eq!(&sent.body[12..14], &PLAYER.spawn_id.unwrap().to_le_bytes());
+        let held = Some(crate::doors::HeldItem { id: 77, skill: 300 });
+        let sent = encode(&click(held), PLAYER).unwrap();
+        assert_eq!((word(&sent.body, 4), word(&sent.body, 8)), (254, 77));
+        let nobody = Sender {
+            spawn_id: None,
+            ..PLAYER
+        };
+        assert!(encode(&click(None), nobody).is_err());
     }
 }
