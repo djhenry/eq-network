@@ -492,14 +492,12 @@ mod tests {
 
     #[test]
     fn the_rof2_placeholder_refuses_every_packet_it_would_send() {
-        use crate::chat::{self, OutboundChat};
+        use crate::chat;
         use crate::command::{self, GameCommand};
         let rof2 = GameDialect::Rof2;
         let refused = |result: anyhow::Result<()>| {
             assert_eq!(result.unwrap_err().to_string(), "not built for RoF2 yet");
         };
-        let say = OutboundChat::Say("Hail".into());
-        refused(chat::encode_outbound_for(rof2, &say, "Tester").map(drop));
         // Its chat is read (6.521), and the other generations' numbers say
         // nothing to it.
         let mut channel_message = vec![0; 148];
@@ -511,7 +509,6 @@ mod tests {
         }
         let now = std::time::Instant::now();
         for request in [
-            GameCommand::SendChat(say),
             GameCommand::Target(Stamp::now(1).on(TargetCommand::Select {
                 request_id: 1,
                 spawn_id: Some(7),

@@ -46,6 +46,11 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
                 body,
             })
         }
+        // Each command family has its own `RoF2` arm in the encoder, and
+        // refuses by name where it has none.
+        Request::Command(command) => {
+            crate::command::encode(crate::GameDialect::Rof2, command, sender.name)
+        }
         other => anyhow::bail!("this client generation cannot send {other:?} yet"),
     }
 }

@@ -2335,6 +2335,11 @@ impl ServerType for EqEmuRof2 {
         offer(shared::camp())
     }
 
+    /// Saying, telling and the channels go out on `OP_ChannelMessage`.
+    fn talk(&self, setup: &Setup<'_>) -> Provided {
+        offer(shared::talk(setup))
+    }
+
     /// Sitting, standing and ducking send the posture's spawn appearance;
     /// the posture rules are the generation's own rows.
     fn posture(&self, _setup: &Setup<'_>) -> Provided {

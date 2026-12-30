@@ -40,4 +40,12 @@ pub(crate) mod chat {
     pub(crate) fn channel_message(_: u16, _: &[u8], _: bool) -> Result<ChatEvent> {
         bail!(ROF2_REFUSAL)
     }
+
+    pub(crate) fn outbound(
+        _: &crate::chat::OutboundChat,
+        _: &str,
+        _: crate::chat::Tongue,
+    ) -> Result<Vec<u8>> {
+        bail!(ROF2_REFUSAL)
+    }
 }

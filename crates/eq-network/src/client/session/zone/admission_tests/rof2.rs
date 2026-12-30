@@ -573,7 +573,7 @@ fn an_admitted_rof2_session_sends_nothing_past_its_entry_and_reads_no_other_gene
     // The entry, the spawn request and the ready, and nothing in the zone
     // through the idle time.
     assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
-    // The player is admitted, and offered only what is built: camping and posture.
+    // The player is admitted, and offered only what is built: talking, camping and posture.
     let entered = events.iter().find_map(|event| match event {
         WorldEvent::Entered {
             capabilities,
@@ -586,7 +586,11 @@ fn an_admitted_rof2_session_sends_nothing_past_its_entry_and_reads_no_other_gene
     assert_eq!(
         entered,
         Some((
-            vec![Capability::Camping, Capability::Posture],
+            vec![
+                Capability::Talking,
+                Capability::Camping,
+                Capability::Posture
+            ],
             Vec::new(),
             "example".into()
         ))
@@ -1303,17 +1307,15 @@ fn a_rof2_session_with_a_player_at_the_controls_refuses_rather_than_sends() {
         .send(ClientCommand::SendChat(OutboundChat::Say("Hail".into())))
         .unwrap();
     let (sent, diagnostics, events, _) = rof2_session(true, Some((&sender, &receiver)));
-    // The entry went out, then `OP_Camp` and the player's own posture as
-    // `OP_SpawnAppearance`: both are built for it. The chat is not, and is
-    // told so; the posture of a spawn that is not the player's is refused
-    // by the posture feature, and nothing is sent for it.
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d, 0x28ec, 0x0971]);
-    for line in [
-        "Rejected SendChat command: Not available on this server",
-        "Rejected a posture for another spawn",
-    ] {
-        assert!(diagnostics.contains(&line.to_owned()), "{diagnostics:?}");
-    }
+    // The entry went out, then the chat line as `OP_ChannelMessage`, `OP_Camp`
+    // and the player's own posture as `OP_SpawnAppearance`: all are built for
+    // it. The posture of a spawn that is not the player's is refused by the
+    // posture feature, and nothing is sent for it.
+    assert_eq!(sent, [0x5089, 0x35fa, 0x345d, 0x2b2d, 0x28ec, 0x0971]);
+    assert!(
+        diagnostics.contains(&"Rejected a posture for another spawn".to_owned()),
+        "{diagnostics:?}"
+    );
     assert!(events
         .iter()
         .any(|event| matches!(event, WorldEvent::Entered { .. })));

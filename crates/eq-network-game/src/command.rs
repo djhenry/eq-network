@@ -1299,7 +1299,8 @@ fn encode_chat(
         opcode: match dialect {
             GameDialect::Titanium => 0x1004,
             GameDialect::EqMac => 0x0741,
-            GameDialect::Rof2 => anyhow::bail!("not built for RoF2 yet"),
+            // `OP_ChannelMessage` (`utils/patches/patch_RoF2.conf`; inferred).
+            GameDialect::Rof2 => 0x2b2d,
         },
         body: chat::encode_outbound_in(dialect, message, character, tongue)?,
     })
