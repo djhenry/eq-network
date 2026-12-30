@@ -392,13 +392,15 @@ impl ServerFilters {
     /// Names the first kind whose mode the packet cannot carry, and refuses
     /// a generation that sends no filters yet.
     pub fn check(&self, dialect: GameDialect) -> Result<()> {
-        if dialect == GameDialect::Rof2 {
+        match dialect {
+            GameDialect::Titanium | GameDialect::EqMac => words(self, dialect).map(|_| ()),
             // No filter packet is built for RoF2, and none is sent, so only
             // filters at their defaults (nothing to say) are accepted.
-            ensure!(self.modes.is_empty(), "not built for RoF2 yet");
-            return Ok(());
+            GameDialect::Rof2 => {
+                ensure!(self.modes.is_empty(), "not built for RoF2 yet");
+                Ok(())
+            }
         }
-        words(self, dialect).map(|_| ())
     }
 }
 

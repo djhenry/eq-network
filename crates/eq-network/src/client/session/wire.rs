@@ -798,8 +798,11 @@ mod tests {
             "Server",
             "",
         );
-        // Its login is built (and tested in `login`), and refused before
-        // it starts: the configuration is.
+        // Its login is built (and tested in `login`); only the feature
+        // build accepts the configuration.
+        #[cfg(feature = "rof2")]
+        config.validate().unwrap();
+        #[cfg(not(feature = "rof2"))]
         assert_eq!(
             config.validate().unwrap_err().to_string(),
             eq_network_game::ROF2_REFUSAL
