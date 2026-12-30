@@ -16,6 +16,7 @@ use eq_network::client::{
 };
 use eq_network::world::{CampStatus, WorldEvent};
 use eq_network_game::{
+    chat::OutboundChat,
     command::{Posture, PostureCommand},
     stamp::{Stamp, Stamped},
     zoning::LeaveCommand,
@@ -98,6 +99,11 @@ fn a_rof2_session_enters_a_zone() {
                     own.store(u32::from(player.spawn_id), Ordering::Relaxed);
                     choose.send(posture(*session_id, player.spawn_id, Posture::Sitting))?;
                 }
+                // One line to the guild channel, only when asked: a guildless
+                // character hears nothing, so it is only the send that shows.
+                if env::var("EQ_LIVE_SAY").is_ok() {
+                    choose.send(ClientCommand::SendChat(OutboundChat::Say("hello".into())))?;
+                }
                 // Camping is the one command the test sends, and only when asked.
                 if env::var("EQ_LIVE_CAMP").is_ok() {
                     choose.send(ClientCommand::Leave(Stamped {
@@ -114,6 +120,10 @@ fn a_rof2_session_enters_a_zone() {
             }
             ClientEvent::World(WorldEvent::Posture { spawn_id, posture }) => {
                 println!("posture of {spawn_id}: {posture:?}");
+            }
+            // Only the kind of line is printed, never its words or names.
+            ClientEvent::Record(record) => {
+                println!("record {}", record_kind(&record.event));
             }
             ClientEvent::Progress(stage) => println!("stage {stage:?}"),
             ClientEvent::Gap(gap) => println!(
@@ -146,4 +156,18 @@ fn a_rof2_session_enters_a_zone() {
     // logout reaches it; anything else must end cleanly.
     let camped_out = logging_out.load(Ordering::Relaxed);
     assert!(outcome.is_ok() || camped_out, "{outcome:?}");
+}
+
+/// What kind of line a record is, without its text.
+fn record_kind(event: &eq_network::client::RecordEvent) -> String {
+    match event {
+        eq_network::client::RecordEvent::Chat(chat) => {
+            format!(
+                "chat {:?} from opcode {:#06x}",
+                chat.channel_name, chat.opcode
+            )
+        }
+        eq_network::client::RecordEvent::DecodeError(_) => "decode error".to_owned(),
+        _ => "other".to_owned(),
+    }
 }
