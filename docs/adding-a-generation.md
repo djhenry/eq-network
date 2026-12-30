@@ -103,7 +103,7 @@ unreachable because validation refuses the generation:
 - The login stage: Titanium's exchange read through `RoF2`'s login server opcodes
   (`LoginOpcodes::ROF2`), skipping the expansion list newer clients may be sent. It is tested
   over a socket inside the crate.
-- The character list (`characters::decode` for `Rof2`) and the 488-byte world login info
+- The character list (`characters::decode` for `Rof2`) and the 464-byte world login info (length watched on a `RoF2` `EQEmu` world)
   (`world_login::rof2`). The session keeps only names from a `RoF2` list (`without_look`), since
   the layout is not checked against the client.
 - The world stage against stock `EQEmu` (`world::rof2`, 6.499): the login info, the list, the
