@@ -55,6 +55,64 @@ fn position(sample: PositionPacket) -> Result<EncodedCommand> {
     })
 }
 
+/// `OP_TargetMouse`: the player's target. The server reads one 32-bit spawn
+/// ID, and a zero clears the target.
+pub const TARGET_OPCODE: u16 = 0x075d;
+/// `OP_Consider`: `Consider_Struct`, 20 bytes, of which the server reads the
+/// player's and the target's spawn.
+pub const CONSIDER_OPCODE: u16 = 0x742b;
+/// `OP_AutoAttack`: one 32-bit word, 1 to start and 0 to stop.
+pub const AUTO_ATTACK_OPCODE: u16 = 0x109d;
+/// The length of `RoF2`'s consider request, which the server reads exactly
+/// (`DECODE_LENGTH_EXACT`).
+const CONSIDER_LENGTH: usize = 20;
+
+/// The player's target, or none (inferred from `EQEmu`'s source).
+///
+/// # Errors
+/// Refuses the reserved ID zero, which clears.
+pub fn target(spawn_id: Option<u16>) -> Result<EncodedCommand> {
+    ensure!(
+        spawn_id != Some(0),
+        "zero is reserved for clearing a target"
+    );
+    Ok(EncodedCommand {
+        opcode: TARGET_OPCODE,
+        body: u32::from(spawn_id.unwrap_or(0)).to_le_bytes().to_vec(),
+    })
+}
+
+/// A consider request: the player's spawn, the target's, and zeros where the
+/// answer goes (inferred from `EQEmu`'s source).
+///
+/// # Errors
+/// Refuses a request without both spawns.
+pub fn consider(own_id: u16, target_id: u16) -> Result<EncodedCommand> {
+    ensure!(
+        own_id != 0 && target_id != 0,
+        "consider requires two entities"
+    );
+    let mut body = Vec::with_capacity(CONSIDER_LENGTH);
+    body.extend_from_slice(&u32::from(own_id).to_le_bytes());
+    body.extend_from_slice(&u32::from(target_id).to_le_bytes());
+    body.resize(CONSIDER_LENGTH, 0);
+    Ok(EncodedCommand {
+        opcode: CONSIDER_OPCODE,
+        body,
+    })
+}
+
+/// Starts or stops melee auto-attack (inferred from `EQEmu`'s source).
+///
+/// # Errors
+/// None for this generation; the result is the shape every encoder has.
+pub fn auto_attack(enabled: bool) -> Result<EncodedCommand> {
+    Ok(EncodedCommand {
+        opcode: AUTO_ATTACK_OPCODE,
+        body: u32::from(enabled).to_le_bytes().to_vec(),
+    })
+}
+
 /// The packet for one request, or a refusal naming the request.
 ///
 /// # Errors
@@ -102,6 +160,32 @@ mod tests {
         name: "Tester",
         spawn_id: Some(0x1234),
     };
+
+    #[test]
+    fn a_target_is_one_word_and_zero_clears_it() {
+        let set = target(Some(0x1234)).unwrap();
+        assert_eq!((set.opcode, set.body), (0x075d, vec![0x34, 0x12, 0, 0]));
+        let clear = target(None).unwrap();
+        assert_eq!((clear.opcode, clear.body), (0x075d, vec![0; 4]));
+        assert!(target(Some(0)).is_err());
+    }
+
+    #[test]
+    fn a_consider_is_twenty_bytes_naming_both_spawns() {
+        let sent = consider(7, 0x0102).unwrap();
+        assert_eq!(sent.opcode, 0x742b);
+        assert_eq!(sent.body.len(), 20);
+        assert_eq!(sent.body[..8], [7, 0, 0, 0, 2, 1, 0, 0]);
+        assert!(sent.body[8..].iter().all(|byte| *byte == 0));
+        assert!(consider(0, 5).is_err() && consider(5, 0).is_err());
+    }
+
+    #[test]
+    fn auto_attack_is_one_word_that_is_one_or_zero() {
+        let on = auto_attack(true).unwrap();
+        assert_eq!((on.opcode, on.body), (0x109d, vec![1, 0, 0, 0]));
+        assert_eq!(auto_attack(false).unwrap().body, [0; 4]);
+    }
 
     #[test]
     fn camp_and_logout_send_their_opcodes_with_no_body() {

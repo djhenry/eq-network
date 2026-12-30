@@ -1,7 +1,13 @@
 //! The `RoF2` client's zone entry and what an admitted session hands the host.
 
 use super::*;
-use eq_network_game::{command::PostureCommand, zoning::LeaveCommand};
+use eq_network_game::{
+    combat::CombatCommand,
+    command::PostureCommand,
+    stamp::Admitted,
+    targets::{TargetAnswer, TargetCommand},
+    zoning::LeaveCommand,
+};
 
 impl Script {
     /// Stock `EQEmu`'s zone entry for a `RoF2` client: with `player`, the
@@ -487,21 +493,74 @@ const IDLE: Duration = Duration::from_millis(1500);
 
 /// What an admitted `RoF2` player sends on entry, in order: the entry, the
 /// spawn request, the ready, and the player's own position where it stands.
-const ENTRY: [u16; 4] = [0x5089, 0x35fa, 0x345d, 0x7dfc];
+const ENTRY: [u16; 5] = [0x5089, 0x35fa, 0x345d, 0x0971, 0x7dfc];
 
 /// What an admitted `RoF2` player is offered: what is built.
-const OFFERED: [Capability; 4] = [
+const OFFERED: [Capability; 6] = [
     Capability::Moving,
+    Capability::Targeting,
+    Capability::Combat,
     Capability::Talking,
     Capability::Camping,
     Capability::Posture,
 ];
+
+/// The commands the controls test gives once the session is admitted.
+fn controls(session_id: u64, event: &WorldEvent) -> Vec<ClientCommand> {
+    if !matches!(event, WorldEvent::Entered { .. }) {
+        return Vec::new();
+    }
+    vec![
+        ClientCommand::Leave(
+            Stamp {
+                session_id,
+                created: Instant::now(),
+            }
+            .on(LeaveCommand::Camp),
+        ),
+        ClientCommand::Posture(
+            Stamp {
+                session_id,
+                created: Instant::now(),
+            }
+            .on(PostureCommand::Set {
+                spawn_id: 4321,
+                posture: eq_network_game::command::Posture::Sitting,
+            }),
+        ),
+        ClientCommand::Posture(
+            Stamp {
+                session_id,
+                created: Instant::now(),
+            }
+            .on(PostureCommand::Set {
+                spawn_id: 99,
+                posture: eq_network_game::command::Posture::Sitting,
+            }),
+        ),
+    ]
+}
 
 /// Runs a `RoF2` session through its entry and idle time: what it sent, the
 /// diagnostics, the events, and whether it was admitted.
 fn rof2_session(
     player: bool,
     commands: Option<(&mpsc::Sender<ClientCommand>, &Receiver<ClientCommand>)>,
+) -> (
+    Vec<u16>,
+    Vec<String>,
+    Vec<WorldEvent>,
+    Vec<serde_json::Value>,
+) {
+    rof2_session_with(player, commands, &controls)
+}
+
+/// [`rof2_session`], giving the commands `commands_for` builds from the
+/// admission's session and each event once there is an admission.
+fn rof2_session_with(
+    player: bool,
+    commands: Option<(&mpsc::Sender<ClientCommand>, &Receiver<ClientCommand>)>,
+    commands_for: &dyn Fn(u64, &WorldEvent) -> Vec<ClientCommand>,
 ) -> (
     Vec<u16>,
     Vec<String>,
@@ -524,44 +583,18 @@ fn rof2_session(
     let mut diagnostics = Vec::new();
     let mut events = Vec::new();
     let mut records = Vec::new();
+    let mut session = None;
     let mut handler = |event| {
         match event {
             ClientEvent::Diagnostic(line) => diagnostics.push(line),
             ClientEvent::Record(record) => records.push(serde_json::to_value(record).unwrap()),
             ClientEvent::World(event) => {
-                if let (WorldEvent::Entered { session_id, .. }, Some((sender, _))) =
-                    (&event, commands)
-                {
+                if let WorldEvent::Entered { session_id, .. } = &event {
+                    session = Some(*session_id);
+                }
+                if let (Some(session_id), Some((sender, _))) = (session, commands) {
                     // Commands that need an admission, given once there is one.
-                    for command in [
-                        ClientCommand::Leave(
-                            Stamp {
-                                session_id: *session_id,
-                                created: Instant::now(),
-                            }
-                            .on(LeaveCommand::Camp),
-                        ),
-                        ClientCommand::Posture(
-                            Stamp {
-                                session_id: *session_id,
-                                created: Instant::now(),
-                            }
-                            .on(PostureCommand::Set {
-                                spawn_id: 4321,
-                                posture: eq_network_game::command::Posture::Sitting,
-                            }),
-                        ),
-                        ClientCommand::Posture(
-                            Stamp {
-                                session_id: *session_id,
-                                created: Instant::now(),
-                            }
-                            .on(PostureCommand::Set {
-                                spawn_id: 99,
-                                posture: eq_network_game::command::Posture::Sitting,
-                            }),
-                        ),
-                    ] {
+                    for command in commands_for(session_id, &event) {
                         sender.send(command).unwrap();
                     }
                 }
@@ -616,8 +649,8 @@ fn an_admitted_rof2_session_sends_nothing_past_its_entry_and_reads_no_other_gene
     }
     // The zone's spawns are read (6.510), and the other player's after the
     // entry reaches the host. The creature that came during the entry is
-    // read too, but nothing stages it for the admission: `EqEmuRof2` offers
-    // no feature yet, the spawn table among them, so it is told as dropped.
+    // staged for the admission by the spawn table; the repeat of the player's
+    // own spawn is not, and is told as dropped.
     assert!(
         diagnostics
             .iter()
@@ -635,7 +668,9 @@ fn an_admitted_rof2_session_sends_nothing_past_its_entry_and_reads_no_other_gene
             _ => None,
         })
         .collect();
-    assert_eq!(spawns, [vec![77]]);
+    // The creature that came during the entry is staged for the admission, and
+    // the other player's arrives after it.
+    assert_eq!(spawns, [vec![55], vec![77]]);
     let length = eq_network_game::rof2_player::samples::record_body(
         &eq_network_game::rof2_player::samples::Record::creature(),
     )
@@ -1309,13 +1344,15 @@ fn a_rof2_session_with_a_player_at_the_controls_refuses_rather_than_sends() {
         .send(ClientCommand::SendChat(OutboundChat::Say("Hail".into())))
         .unwrap();
     let (sent, diagnostics, events, _) = rof2_session(true, Some((&sender, &receiver)));
-    // The entry went out, then the chat line as `OP_ChannelMessage`, `OP_Camp`
-    // and the player's own posture as `OP_SpawnAppearance`, then the player's
-    // position as `OP_ClientUpdate`: all are built for it. The posture of a spawn that is not the player's is refused by the
-    // posture feature, and nothing is sent for it.
+    // The entry went out with the stand the zone setup gives a player recorded
+    // sitting (`OP_SpawnAppearance`), then the chat line as
+    // `OP_ChannelMessage`, `OP_Camp`, the posture asked for and the stand the
+    // camp gives it, then the player's position as `OP_ClientUpdate`: all are
+    // built for it. The posture of a spawn that is not the player's is refused
+    // by the posture feature, and nothing is sent for it.
     assert_eq!(
         sent,
-        [&ENTRY[..3], &[0x2b2d, 0x28ec, 0x0971], &ENTRY[3..]].concat()
+        [&ENTRY[..4], &[0x2b2d, 0x28ec, 0x0971, 0x0971], &ENTRY[4..]].concat()
     );
     assert!(
         diagnostics.contains(&"Rejected a posture for another spawn".to_owned()),
@@ -1324,4 +1361,79 @@ fn a_rof2_session_with_a_player_at_the_controls_refuses_rather_than_sends() {
     assert!(events
         .iter()
         .any(|event| matches!(event, WorldEvent::Entered { .. })));
+}
+
+/// A target and a consider of the invisible creature, then of the other
+/// player, auto-attack on, and the target cleared, as a host gives them.
+fn fight(session_id: u64, event: &WorldEvent) -> Vec<ClientCommand> {
+    // The other player arrives after the entry.
+    let arrived = matches!(event, WorldEvent::Spawns(spawns) if spawns.iter().any(|spawn| spawn.spawn_id == 77));
+    if !arrived {
+        return Vec::new();
+    }
+    let stamp = || Stamp {
+        session_id,
+        created: Instant::now(),
+    };
+    // Each choice is numbered above the last, or it is stale.
+    let select = |request_id, spawn_id| {
+        ClientCommand::Target(stamp().on(TargetCommand::Select {
+            request_id,
+            spawn_id,
+            expected_pet: None,
+        }))
+    };
+    let consider = |target_id| {
+        ClientCommand::Combat(stamp().on(CombatCommand::Consider {
+            own_id: 4321,
+            target_id,
+        }))
+    };
+    vec![
+        select(1, Some(55)),
+        consider(55),
+        select(2, Some(77)),
+        consider(77),
+        ClientCommand::Combat(stamp().on(CombatCommand::AutoAttack { enabled: true })),
+        select(3, None),
+    ]
+}
+
+#[test]
+fn a_rof2_session_sends_a_target_a_consider_and_auto_attack_as_the_hosts_commands() {
+    let (sender, receiver) = mpsc::channel();
+    let (sent, diagnostics, events, _) =
+        rof2_session_with(true, Some((&sender, &receiver)), &fight);
+    // The invisible creature is neither targeted nor considered, so nothing
+    // goes out for it. The other player's target (`OP_TargetMouse`), consider
+    // (`OP_Consider`), auto-attack (`OP_AutoAttack`) and the cleared target
+    // go out in the order given, before the player's position.
+    assert_eq!(
+        sent,
+        [&ENTRY[..4], &[0x075d, 0x742b, 0x109d, 0x075d], &ENTRY[4..]].concat(),
+        "{diagnostics:?}"
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|line| line == "Rejected an unavailable target"),
+        "{diagnostics:?}"
+    );
+    // The host is told the invisible creature was refused and the other two
+    // choices were sent.
+    let answers: Vec<(u64, bool)> = events
+        .iter()
+        .filter_map(|event| match event {
+            WorldEvent::TargetAnswer(Admitted {
+                event: TargetAnswer::Sent { request_id, .. },
+                ..
+            }) => Some((*request_id, true)),
+            WorldEvent::TargetAnswer(Admitted {
+                event: TargetAnswer::Rejected { request_id, .. },
+                ..
+            }) => Some((*request_id, false)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(answers, [(1, false), (2, true), (3, true)]);
 }

@@ -49,3 +49,22 @@ pub(crate) mod chat {
         bail!(ROF2_REFUSAL)
     }
 }
+
+/// Its zone requests, refused.
+pub(crate) mod requests {
+    use super::ROF2_REFUSAL;
+    use crate::command::EncodedCommand;
+    use anyhow::{bail, Result};
+
+    pub(crate) fn target(_: Option<u16>) -> Result<EncodedCommand> {
+        bail!(ROF2_REFUSAL)
+    }
+
+    pub(crate) fn consider(_: u16, _: u16) -> Result<EncodedCommand> {
+        bail!(ROF2_REFUSAL)
+    }
+
+    pub(crate) fn auto_attack(_: bool) -> Result<EncodedCommand> {
+        bail!(ROF2_REFUSAL)
+    }
+}

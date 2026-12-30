@@ -21,6 +21,10 @@ use crate::money::CoinCommand;
 use crate::movement::MotionCommand;
 use crate::names::NameCommand;
 use crate::reports::ReportCommand;
+#[cfg(not(feature = "rof2"))]
+use crate::rof2_off::requests as rof2;
+#[cfg(feature = "rof2")]
+use crate::rof2_requests as rof2;
 use crate::settings::SettingCommand;
 use crate::socials::SocialCommand;
 use crate::spells::CastCommand;
@@ -1323,7 +1327,7 @@ fn encode_target(dialect: GameDialect, spawn_id: Option<u16>) -> Result<EncodedC
             opcode: 0x6241,
             body: target.to_le_bytes().to_vec(),
         },
-        GameDialect::Rof2 => anyhow::bail!("not built for RoF2 yet"),
+        GameDialect::Rof2 => rof2::target(spawn_id)?,
     })
 }
 
@@ -1489,7 +1493,7 @@ fn encode_combat(dialect: GameDialect, command: &GameCommand) -> Result<EncodedC
                 opcode: combat::EQMAC_CONSIDER_OPCODE,
                 body: combat::eqmac_consider_request(*own_id, *target_id)?.to_vec(),
             },
-            GameDialect::Rof2 => anyhow::bail!("not built for RoF2 yet"),
+            GameDialect::Rof2 => rof2::consider(*own_id, *target_id)?,
         }),
         (
             dialect,
@@ -1497,13 +1501,16 @@ fn encode_combat(dialect: GameDialect, command: &GameCommand) -> Result<EncodedC
                 command: CombatCommand::AutoAttack { enabled, .. },
                 ..
             }),
-        ) => Ok(EncodedCommand {
-            opcode: match dialect {
-                GameDialect::Titanium => combat::AUTO_ATTACK_OPCODE,
-                GameDialect::EqMac => combat::EQMAC_AUTO_ATTACK_OPCODE,
-                GameDialect::Rof2 => anyhow::bail!("not built for RoF2 yet"),
+        ) => Ok(match dialect {
+            GameDialect::Titanium => EncodedCommand {
+                opcode: combat::AUTO_ATTACK_OPCODE,
+                body: combat::auto_attack(*enabled).to_vec(),
             },
-            body: combat::auto_attack(*enabled).to_vec(),
+            GameDialect::EqMac => EncodedCommand {
+                opcode: combat::EQMAC_AUTO_ATTACK_OPCODE,
+                body: combat::auto_attack(*enabled).to_vec(),
+            },
+            GameDialect::Rof2 => rof2::auto_attack(*enabled)?,
         }),
         _ => anyhow::bail!("not a combat action"),
     }

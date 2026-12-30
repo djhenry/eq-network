@@ -4,6 +4,7 @@
   sending no commands. The world login info is 464 bytes, the length a RoF2
   world answered on a live server; the 488 bytes built before drew no answer.
   The default build still refuses RoF2.
-- A `RoF2` session sends camp, logout, sit and stand, chat, and the player's own
-  position, and is offered moving, talking, camping and posture. Its speeds follow
+- A `RoF2` session sends camp, logout, sit and stand, chat, a target, a consider,
+  auto-attack and the player's own position, and is offered the spawn table, moving,
+  targeting, combat, talking, camping and posture. Its speeds follow
   Titanium's rule, inferred. The other commands are still refused.

@@ -94,13 +94,18 @@ With the feature on, the state is:
   run on a RoF2 `EQEmu` world showed (`tests/live_rof2.rs`, ignored; it reads the server and
   login from `EQ_LIVE_*`). The only thing that run changed was the login info's length. The
   zone's other messages the session does not read yet are counted as gaps.
-- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers four
-  features: moving, talking, camping and posture. It copies no `EqEmu` rule.
+- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers seven
+  features: the spawn table, moving, targeting, combat, talking, camping and posture. It
+  copies no `EqEmu` rule except the stock combat rules, shared until a `RoF2` server is read.
 - Sent so far (`rof2_requests.rs`, `chat/rof2.rs`): camp, logout, sit and stand, say, shout,
-  tell and the other chat channels, and the player's own position on `OP_ClientUpdate`. The
+  tell and the other chat channels, the player's own position on `OP_ClientUpdate`, a target
+  (`OP_TargetMouse`), a consider (`OP_Consider`, exactly 20 bytes) and auto-attack
+  (`OP_AutoAttack`), all inferred from `EQEmu`'s source. The
   speeds come from `titanium_speeds`, inferred for `RoF2` like the update counter. A live
   run on a `RoF2` `EQEmu` world showed the camp timer, the posture and the chat echoed back,
-  and a walk the server saved as the character's position.
+  and a walk the server saved as the character's position. A target was sent and accepted
+  there; the reply to a consider was not identified among the messages the session does not
+  read yet, and auto-attack was not tried.
 - Every other packet layout refuses it ("not built for RoF2 yet"). Program rules without a read are
   `None`, or Titanium's value on an arm of its own commented `inferred for RoF2 (6.489)`.
   Recording checklist item 6.489 is the list of those reads: grep the token. A read replaces one

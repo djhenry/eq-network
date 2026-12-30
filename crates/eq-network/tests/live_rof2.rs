@@ -17,12 +17,14 @@ use eq_network::client::{
 use eq_network::world::{CampStatus, WorldEvent};
 use eq_network_game::{
     chat::OutboundChat,
+    combat::CombatCommand,
     command::{Posture, PostureCommand},
     movement::{
         MotionAnswer, MotionCommand, MovementMode, MovementRequest, SpeedInputState, SpeedInputs,
         StepCommand,
     },
     stamp::{Stamp, Stamped},
+    targets::TargetCommand,
     world::Position,
     zoning::LeaveCommand,
 };
@@ -149,6 +151,37 @@ fn connect() -> (Client, RunOptions) {
     (client, options)
 }
 
+/// Targets and considers the first spawn that is not the player's own.
+fn target_first(
+    spawns: &[eq_network::world::SpawnState],
+    own: u16,
+    entered: Option<(u64, Position)>,
+    choose: &mpsc::Sender<ClientCommand>,
+) -> anyhow::Result<()> {
+    let (Some((session_id, _)), Some(spawn)) =
+        (entered, spawns.iter().find(|spawn| spawn.spawn_id != own))
+    else {
+        return Ok(());
+    };
+    println!("targeting spawn {}", spawn.spawn_id);
+    choose.send(ClientCommand::Target(Stamped {
+        stamp: Stamp::now(session_id),
+        command: TargetCommand::Select {
+            request_id: 1,
+            spawn_id: Some(spawn.spawn_id),
+            expected_pet: None,
+        },
+    }))?;
+    choose.send(ClientCommand::Combat(Stamped {
+        stamp: Stamp::now(session_id),
+        command: CombatCommand::Consider {
+            own_id: own,
+            target_id: spawn.spawn_id,
+        },
+    }))?;
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires a RoF2 EQEmu server and an account on it"]
 fn a_rof2_session_enters_a_zone() {
@@ -161,6 +194,7 @@ fn a_rof2_session_enters_a_zone() {
     let entry = std::sync::Mutex::new(None::<(u64, Position)>);
     let walked = AtomicBool::new(false);
     let seen = AtomicU32::new(0);
+    let targeted = AtomicBool::new(false);
     let outcome = client.run_with_commands(&cancel, options, &commands, |event| {
         match &event {
             ClientEvent::World(WorldEvent::ServerSelection { selection_id, .. }) => {
@@ -209,6 +243,18 @@ fn a_rof2_session_enters_a_zone() {
                 spawn_id, position, ..
             }) if own.load(Ordering::Relaxed) == u32::from(*spawn_id) => {
                 println!("own position now {position:?}");
+            }
+            // Only when asked: the first spawn seen is targeted and considered,
+            // and the answers are printed by kind. Nothing is attacked.
+            ClientEvent::World(WorldEvent::Spawns(spawns))
+                if env::var("EQ_LIVE_TARGET").is_ok()
+                    && !targeted.swap(true, Ordering::Relaxed) =>
+            {
+                let own = u16::try_from(own.load(Ordering::Relaxed)).unwrap();
+                target_first(spawns, own, *entry.lock().unwrap(), &choose)?;
+            }
+            ClientEvent::World(WorldEvent::TargetAnswer(answer)) => {
+                println!("target answer {:?}", answer.event);
             }
             ClientEvent::World(WorldEvent::Posture { spawn_id, posture }) => {
                 println!("posture of {spawn_id}: {posture:?}");

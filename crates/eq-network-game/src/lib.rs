@@ -508,31 +508,49 @@ mod tests {
                 .is_none());
         }
         let now = std::time::Instant::now();
+        let combat = |command| {
+            GameCommand::Combat(
+                Stamp {
+                    session_id: 1,
+                    created: now,
+                }
+                .on(command),
+            )
+        };
+        // An item inspected from a link is not built for it, in either build.
+        refused(
+            command::encode(
+                rof2,
+                &GameCommand::Item(Stamp::now(1).on(crate::items::ItemCommand::InspectLink {
+                    link_body: "abc".into(),
+                })),
+                "Tester",
+            )
+            .map(drop),
+        );
+        // A target, a consider and auto-attack are built behind the feature;
+        // without it the build's own refusal answers.
         for request in [
             GameCommand::Target(Stamp::now(1).on(TargetCommand::Select {
                 request_id: 1,
                 spawn_id: Some(7),
                 expected_pet: None,
             })),
-            GameCommand::Combat(
-                Stamp {
-                    session_id: 1,
-                    created: now,
-                }
-                .on(CombatCommand::AutoAttack { enabled: true }),
-            ),
-            GameCommand::Combat(
-                Stamp {
-                    session_id: 1,
-                    created: now,
-                }
-                .on(CombatCommand::Consider {
-                    own_id: 7,
-                    target_id: 8,
-                }),
-            ),
+            combat(CombatCommand::AutoAttack { enabled: true }),
+            combat(CombatCommand::Consider {
+                own_id: 7,
+                target_id: 8,
+            }),
         ] {
-            refused(command::encode(rof2, &request, "Tester").map(drop));
+            let sent = command::encode(rof2, &request, "Tester");
+            if cfg!(feature = "rof2") {
+                assert!(sent.is_ok(), "{sent:?}");
+            } else {
+                assert_eq!(
+                    sent.unwrap_err().to_string(),
+                    "this build leaves out the RoF2 client; build eq-network with its `rof2` feature"
+                );
+            }
         }
     }
 

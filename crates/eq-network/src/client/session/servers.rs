@@ -2342,6 +2342,22 @@ impl ServerType for EqEmuRof2 {
         offer(shared::motion(false, false, None))
     }
 
+    /// The zone's spawns, kept from the `RoF2` spawn records the session reads.
+    fn entities(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::entities(self.dialect()))
+    }
+
+    /// A target goes out on `OP_TargetMouse`.
+    fn targeting(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::targeting())
+    }
+
+    /// Consider and auto-attack go out on `OP_Consider` and `OP_AutoAttack`.
+    /// Stock `EQEmu`'s server rules stand until a `RoF2` server is read.
+    fn combat(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::combat(self.rules()))
+    }
+
     /// Saying, telling and the channels go out on `OP_ChannelMessage`.
     fn talk(&self, setup: &Setup<'_>) -> Provided {
         offer(shared::talk(setup))
