@@ -497,13 +497,14 @@ const IDLE: Duration = Duration::from_millis(1500);
 const ENTRY: [u16; 5] = [0x5089, 0x35fa, 0x345d, 0x0971, 0x7dfc];
 
 /// What an admitted `RoF2` player is offered: what is built.
-const OFFERED: [Capability; 7] = [
+const OFFERED: [Capability; 8] = [
     Capability::Casting,
     Capability::Moving,
     Capability::Targeting,
     Capability::Combat,
     Capability::Talking,
     Capability::Camping,
+    Capability::Who,
     Capability::Posture,
 ];
 
@@ -1501,4 +1502,33 @@ fn a_rof2_session_sends_a_target_a_consider_and_auto_attack_as_the_hosts_command
         })
         .collect();
     assert_eq!(answers, [(1, false), (2, true), (3, true)]);
+}
+
+/// A `/who all` the host gives once the other player has arrived.
+fn asks_who(session_id: u64, event: &WorldEvent) -> Vec<ClientCommand> {
+    if !matches!(event, WorldEvent::Spawns(spawns) if spawns.iter().any(|spawn| spawn.spawn_id == 77))
+    {
+        return Vec::new();
+    }
+    vec![ClientCommand::Who(
+        Stamp {
+            session_id,
+            created: Instant::now(),
+        }
+        .on(eq_network_game::who::WhoCommand::All {
+            filter: eq_network_game::who::WhoFilter::default(),
+        }),
+    )]
+}
+
+#[test]
+fn a_rof2_session_sends_a_who_all_as_the_hosts_command() {
+    let (sender, receiver) = mpsc::channel();
+    let (sent, diagnostics, _, _) = rof2_session_with(true, Some((&sender, &receiver)), &asks_who);
+    // `OP_WhoAllRequest` goes out before the player's position.
+    assert_eq!(
+        sent,
+        [&ENTRY[..4], &[0x674b], &ENTRY[4..]].concat(),
+        "{diagnostics:?}"
+    );
 }

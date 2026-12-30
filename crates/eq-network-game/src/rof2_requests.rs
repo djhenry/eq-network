@@ -170,6 +170,7 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
             })
         }
         Request::Position(sample) => position(*sample),
+        Request::Who(filter) => crate::rof2_who::request(filter),
         // Each command family has its own `RoF2` arm in the encoder, and
         // refuses by name where it has none.
         Request::Command(command) => {

@@ -4,7 +4,7 @@ use super::{action, unreadable, Message, Part};
 use crate::world::WorldEvent;
 
 /// The numbers [`read`] reads, for the session's coverage table.
-pub const READS: [u16; 67] = [
+pub const READS: [u16; 68] = [
     crate::rof2_player::SPAWN_OPCODE,
     crate::rof2_player::POSITION_OPCODE,
     crate::rof2_player::DESPAWN_OPCODE,
@@ -48,6 +48,7 @@ pub const READS: [u16; 67] = [
     crate::rof2_world::GROUND_SPAWN_OPCODE,
     crate::rof2_world::CLICK_OBJECT_OPCODE,
     crate::rof2_world::WEATHER_OPCODE,
+    crate::rof2_who::RESPONSE_OPCODE,
     crate::rof2_socials::ROLL_OPCODE,
     crate::rof2_socials::ASSIST_OPCODE,
     crate::rof2_socials::YELL_OPCODE,
@@ -122,6 +123,7 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
         .or_else(|| one(crate::rof2_buffs::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_pools::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_world::read(opcode, body), Part::World))
+        .or_else(|| one(crate::rof2_who::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_socials::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_answers::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_notices::read(opcode, body), Part::World))

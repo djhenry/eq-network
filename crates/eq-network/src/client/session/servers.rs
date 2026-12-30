@@ -2358,6 +2358,12 @@ impl ServerType for EqEmuRof2 {
         offer(shared::combat(self.rules()))
     }
 
+    /// `/who all` goes out on `OP_WhoAllRequest` and the world's answer is
+    /// read in `RoF2`'s widened records.
+    fn who(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::who())
+    }
+
     /// A memorized gem's cast goes out on `OP_CastSpell`; the server's own
     /// answers (the begin, the interrupt, the mana and the spell bar) are read
     /// by the `RoF2` casting reader. Songs, disciplines and class abilities

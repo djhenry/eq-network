@@ -170,6 +170,8 @@ pub mod rof2_socials;
 #[cfg(feature = "rof2")]
 pub mod rof2_spellbook;
 #[cfg(feature = "rof2")]
+pub mod rof2_who;
+#[cfg(feature = "rof2")]
 pub mod rof2_world;
 /// A world's rules, and the expansions it lets the account play.
 pub mod rules;

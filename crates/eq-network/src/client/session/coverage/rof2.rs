@@ -228,6 +228,7 @@ pub(in crate::client) fn rof2(opcode: u16) -> Option<ServerMessage> {
         // Rolls, assists, yells for help and effects (6.541), unencoded for
         // both generations, the bytes Titanium gets. The spell effect's
         // unread field and bytes are Titanium's part.
+        0x578c => sent("OP_WhoAllResponse", ROF2, Read(&[Zone])),
         0x106b => sent("OP_RandomReply", ROF2, Read(&[Zone])),
         0x4478 => sent("OP_Assist", ROF2, Read(&[Zone])),
         0x4e56 => sent("OP_YellForHelp", ROF2, Read(&[Zone])),

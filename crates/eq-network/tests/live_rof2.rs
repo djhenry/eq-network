@@ -152,6 +152,51 @@ fn connect() -> (Client, RunOptions) {
 }
 
 /// Targets and considers the first spawn that is not the player's own.
+/// Chat and `/who all`, each only when its variable is set.
+fn send_asked(session_id: u64, choose: &mpsc::Sender<ClientCommand>) -> anyhow::Result<()> {
+    if env::var("EQ_LIVE_SAY").is_ok() {
+        choose.send(ClientCommand::SendChat(OutboundChat::Say("hi".into())))?;
+    }
+    if env::var("EQ_LIVE_WHO").is_ok() {
+        choose.send(ask_who(session_id))?;
+    }
+    Ok(())
+}
+
+/// A camp, sent only when asked.
+fn camp(session_id: u64) -> ClientCommand {
+    ClientCommand::Leave(Stamped {
+        stamp: Stamp::now(session_id),
+        command: LeaveCommand::Camp,
+    })
+}
+
+/// A `/who all` with no filter.
+fn ask_who(session_id: u64) -> ClientCommand {
+    ClientCommand::Who(Stamped {
+        stamp: Stamp::now(session_id),
+        command: eq_network_game::who::WhoCommand::All {
+            filter: eq_network_game::who::WhoFilter::default(),
+        },
+    })
+}
+
+/// The answer's count and the first line's numbers, never a name.
+fn print_who(list: &eq_network_game::who::WhoList) {
+    println!(
+        "who answer: count {} heading {} players {}",
+        list.count,
+        list.heading,
+        list.players.len()
+    );
+    if let Some(player) = list.players.first() {
+        println!(
+            "first: class {} level {} race {} zone {:?}",
+            player.class, player.level, player.race, player.zone
+        );
+    }
+}
+
 fn target_first(
     spawns: &[eq_network::world::SpawnState],
     own: u16,
@@ -215,18 +260,10 @@ fn a_rof2_session_enters_a_zone() {
                     session.store(*session_id, Ordering::Relaxed);
                     choose.send(posture(*session_id, player.spawn_id, Posture::Sitting))?;
                 }
-                // One line to the guild channel, only when asked: a guildless
-                // character hears nothing, so it is only the send that shows.
-                if env::var("EQ_LIVE_SAY").is_ok() {
-                    choose.send(ClientCommand::SendChat(OutboundChat::Say("hello".into())))?;
-                }
+                send_asked(*session_id, &choose)?;
                 *entry.lock().unwrap() = Some((*session_id, player.position));
-                // Camping is the one command the test sends, and only when asked.
                 if env::var("EQ_LIVE_CAMP").is_ok() {
-                    choose.send(ClientCommand::Leave(Stamped {
-                        stamp: Stamp::now(*session_id),
-                        command: LeaveCommand::Camp,
-                    }))?;
+                    choose.send(camp(*session_id))?;
                 }
             }
             ClientEvent::World(WorldEvent::Camp(status)) => {
@@ -244,8 +281,7 @@ fn a_rof2_session_enters_a_zone() {
             }) if own.load(Ordering::Relaxed) == u32::from(*spawn_id) => {
                 println!("own position now {position:?}");
             }
-            // Only when asked: the first spawn seen is targeted and considered,
-            // and the answers are printed by kind. Nothing is attacked.
+            // Only when asked: target and consider the first spawn seen.
             ClientEvent::World(WorldEvent::Spawns(spawns))
                 if env::var("EQ_LIVE_TARGET").is_ok()
                     && !targeted.swap(true, Ordering::Relaxed) =>
@@ -253,6 +289,7 @@ fn a_rof2_session_enters_a_zone() {
                 let own = u16::try_from(own.load(Ordering::Relaxed)).unwrap();
                 target_first(spawns, own, *entry.lock().unwrap(), &choose)?;
             }
+            ClientEvent::World(WorldEvent::WhoList(list)) => print_who(list),
             ClientEvent::World(WorldEvent::TargetAnswer(answer)) => {
                 println!("target answer {:?}", answer.event);
             }
