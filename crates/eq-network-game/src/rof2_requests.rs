@@ -67,6 +67,14 @@ pub const AUTO_ATTACK_OPCODE: u16 = 0x109d;
 /// (`DECODE_LENGTH_EXACT`).
 const CONSIDER_LENGTH: usize = 20;
 
+/// `OP_CastSpell`, `RoF2`'s 0x1287 (inferred from `EQEmu`'s source).
+pub const CAST_OPCODE: u16 = 0x1287;
+
+/// A cast is 44 bytes, which the server reads by exact length: the gem, the
+/// spell, a 12-byte item slot, the target, two unused words and the
+/// position of a ground-targeted spell.
+const CAST_LENGTH: usize = 44;
+
 /// The player's target, or none (inferred from `EQEmu`'s source).
 ///
 /// # Errors
@@ -110,6 +118,27 @@ pub fn auto_attack(enabled: bool) -> Result<EncodedCommand> {
     Ok(EncodedCommand {
         opcode: AUTO_ATTACK_OPCODE,
         body: u32::from(enabled).to_le_bytes().to_vec(),
+    })
+}
+
+/// A memorized gem's spell at a target, or at nothing with a zero target
+/// (inferred from `EQEmu`'s source). The item slot is every bit set, which the
+/// server reads as no item; the ground position stays zero, as a spell
+/// aimed at a creature needs none.
+///
+/// # Errors
+/// Refuses a zero spell or the "no spell" word.
+pub fn cast(gem: u8, spell_id: u32, target_id: u16) -> Result<EncodedCommand> {
+    anyhow::ensure!(spell_id != 0 && spell_id != u32::MAX, "invalid spell cast");
+    let mut body = Vec::with_capacity(CAST_LENGTH);
+    body.extend_from_slice(&u32::from(gem).to_le_bytes());
+    body.extend_from_slice(&spell_id.to_le_bytes());
+    body.extend_from_slice(&[0xff; 12]);
+    body.extend_from_slice(&u32::from(target_id).to_le_bytes());
+    body.resize(CAST_LENGTH, 0);
+    Ok(EncodedCommand {
+        opcode: CAST_OPCODE,
+        body,
     })
 }
 
@@ -315,5 +344,19 @@ mod tests {
     fn a_request_with_no_arm_is_refused_by_name() {
         let error = encode(&Request::TrackingList, PLAYER).unwrap_err();
         assert!(error.to_string().contains("TrackingList"), "{error}");
+    }
+
+    #[test]
+    fn a_cast_is_forty_four_bytes_with_no_item_and_the_target_after_it() {
+        let packet = cast(3, 0x0102_0304, 0x0506).unwrap();
+        assert_eq!(packet.opcode, 0x1287);
+        assert_eq!(packet.body.len(), 44);
+        assert_eq!(packet.body[0..4], [3, 0, 0, 0]);
+        assert_eq!(packet.body[4..8], [4, 3, 2, 1]);
+        assert_eq!(packet.body[8..20], [0xff; 12]);
+        assert_eq!(packet.body[20..24], [6, 5, 0, 0]);
+        assert_eq!(packet.body[24..], [0; 20]);
+        assert!(cast(0, 0, 1).is_err());
+        assert!(cast(0, u32::MAX, 1).is_err());
     }
 }

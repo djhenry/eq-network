@@ -1031,7 +1031,7 @@ fn encode_cast(
     match dialect {
         GameDialect::Titanium => Ok(crate::spells::titanium_cast(gem, spell_id, target_id)),
         GameDialect::EqMac => crate::spells::eqmac_cast(gem, spell_id, target_id),
-        GameDialect::Rof2 => anyhow::bail!("not built for RoF2 yet"),
+        GameDialect::Rof2 => rof2::cast(gem, spell_id, target_id),
     }
 }
 

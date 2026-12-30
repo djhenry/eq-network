@@ -4,6 +4,7 @@ use super::*;
 use eq_network_game::{
     combat::CombatCommand,
     command::PostureCommand,
+    spells::CastCommand,
     stamp::Admitted,
     targets::{TargetAnswer, TargetCommand},
     zoning::LeaveCommand,
@@ -496,7 +497,8 @@ const IDLE: Duration = Duration::from_millis(1500);
 const ENTRY: [u16; 5] = [0x5089, 0x35fa, 0x345d, 0x0971, 0x7dfc];
 
 /// What an admitted `RoF2` player is offered: what is built.
-const OFFERED: [Capability; 6] = [
+const OFFERED: [Capability; 7] = [
+    Capability::Casting,
     Capability::Moving,
     Capability::Targeting,
     Capability::Combat,
@@ -1397,6 +1399,69 @@ fn fight(session_id: u64, event: &WorldEvent) -> Vec<ClientCommand> {
         ClientCommand::Combat(stamp().on(CombatCommand::AutoAttack { enabled: true })),
         select(3, None),
     ]
+}
+
+/// Casts of the given gems at the other player, with the spell the profile
+/// memorizes in the first gem (11), as a host gives them.
+fn casts(gems: &'static [u8]) -> impl Fn(u64, &WorldEvent) -> Vec<ClientCommand> {
+    move |session_id, event| {
+        let arrived = matches!(event, WorldEvent::Spawns(spawns) if spawns.iter().any(|spawn| spawn.spawn_id == 77));
+        if !arrived {
+            return Vec::new();
+        }
+        gems.iter()
+            .zip(1..)
+            .map(|(&gem, request_id)| {
+                ClientCommand::Casting(
+                    Stamp {
+                        session_id,
+                        created: Instant::now(),
+                    }
+                    .on(CastCommand::Spell {
+                        request_id,
+                        gem,
+                        spell_id: 11,
+                        target_id: 77,
+                    }),
+                )
+            })
+            .collect()
+    }
+}
+
+#[test]
+fn a_rof2_session_sends_a_cast_as_the_hosts_command() {
+    let (sender, receiver) = mpsc::channel();
+    let (sent, diagnostics, _, _) =
+        rof2_session_with(true, Some((&sender, &receiver)), &casts(&[0, 1]));
+    // The cast of gem 0 (`OP_CastSpell`) goes out before the player's
+    // position. A second cast waits for the first to end, so only one goes.
+    assert_eq!(
+        sent,
+        [&ENTRY[..4], &[0x1287], &ENTRY[4..]].concat(),
+        "{diagnostics:?}"
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|line| line.contains("Wait for the current cast to finish")),
+        "{diagnostics:?}"
+    );
+}
+
+#[test]
+fn a_rof2_session_refuses_a_cast_from_a_gem_with_no_spell() {
+    let (sender, receiver) = mpsc::channel();
+    let (sent, diagnostics, _, _) =
+        rof2_session_with(true, Some((&sender, &receiver)), &casts(&[1]));
+    // The second gem holds no spell, so nothing goes out for it.
+    assert_eq!(sent, ENTRY.to_vec(), "{diagnostics:?}");
+    assert!(
+        diagnostics
+            .iter()
+            .any(|line| line == "Rejected an unavailable spell or target"),
+        "{diagnostics:?}"
+    );
 }
 
 #[test]

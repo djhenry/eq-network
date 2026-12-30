@@ -67,4 +67,8 @@ pub(crate) mod requests {
     pub(crate) fn auto_attack(_: bool) -> Result<EncodedCommand> {
         bail!(ROF2_REFUSAL)
     }
+
+    pub(crate) fn cast(_: u8, _: u32, _: u16) -> Result<EncodedCommand> {
+        bail!(ROF2_REFUSAL)
+    }
 }

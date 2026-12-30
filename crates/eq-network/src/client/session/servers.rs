@@ -2358,6 +2358,14 @@ impl ServerType for EqEmuRof2 {
         offer(shared::combat(self.rules()))
     }
 
+    /// A memorized gem's cast goes out on `OP_CastSpell`; the server's own
+    /// answers (the begin, the interrupt, the mana and the spell bar) are read
+    /// by the `RoF2` casting reader. Songs, disciplines and class abilities
+    /// are not offered until their `RoF2` packets are built.
+    fn casting(&self, _setup: &Setup<'_>) -> Provided {
+        offer(Box::<Casting>::default())
+    }
+
     /// Saying, telling and the channels go out on `OP_ChannelMessage`.
     fn talk(&self, setup: &Setup<'_>) -> Provided {
         offer(shared::talk(setup))
