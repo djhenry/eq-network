@@ -175,6 +175,8 @@ impl FromStr for ServerProtocol {
             "quarm" => Ok(Self::Quarm),
             "eqemu" => Ok(Self::EqEmu),
             "takp" => Ok(Self::Takp),
+            #[cfg(feature = "rof2")]
+            "eqemu_rof2" | "rof2" => Ok(Self::EqEmuRof2),
             _ => anyhow::bail!("unknown server protocol {value:?}"),
         }
     }
@@ -391,7 +393,11 @@ impl ClientConfig {
                 self.credentials.account().len() < 20 && self.credentials.password().len() < 20,
                 "EQMac login fields must fit in 19 bytes"
             ),
-            GameDialect::Rof2 => anyhow::bail!(eq_network_game::ROF2_REFUSAL),
+            // Built only with the `rof2` feature; the default build has no RoF2 login.
+            GameDialect::Rof2 => {
+                #[cfg(not(feature = "rof2"))]
+                anyhow::bail!(eq_network_game::ROF2_REFUSAL);
+            }
         }
         self.server_filters
             .check(GameDialect::from(self.protocol))
