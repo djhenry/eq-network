@@ -563,7 +563,7 @@ fn an_admitted_rof2_session_sends_nothing_past_its_entry_and_reads_no_other_gene
     // The entry, the spawn request and the ready, and nothing in the zone
     // through the idle time.
     assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
-    // The player is admitted, and offered nothing.
+    // The player is admitted, and offered only what is built: camping.
     let entered = events.iter().find_map(|event| match event {
         WorldEvent::Entered {
             capabilities,
@@ -573,7 +573,10 @@ fn an_admitted_rof2_session_sends_nothing_past_its_entry_and_reads_no_other_gene
         } => Some((capabilities.clone(), choices.clone(), zone.clone())),
         _ => None,
     });
-    assert_eq!(entered, Some((Vec::new(), Vec::new(), "example".into())));
+    assert_eq!(
+        entered,
+        Some((vec![Capability::Camping], Vec::new(), "example".into()))
+    );
     // A message numbered as Titanium's spawn is told by number and length,
     // not read as one, and as unlisted, since no RoF2 stage reads it.
     assert!(
@@ -1286,9 +1289,10 @@ fn a_rof2_session_with_a_player_at_the_controls_refuses_rather_than_sends() {
         .send(ClientCommand::SendChat(OutboundChat::Say("Hail".into())))
         .unwrap();
     let (sent, diagnostics, events, _) = rof2_session(true, Some((&sender, &receiver)));
-    // No command was sent: only the entry went out, through the idle time.
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
-    for command in ["SendChat", "Camp", "SetPosture"] {
+    // The entry went out, then `OP_Camp`, the one command built for it; the
+    // chat and the posture were refused and nothing was sent for them.
+    assert_eq!(sent, [0x5089, 0x35fa, 0x345d, 0x28ec]);
+    for command in ["SendChat", "SetPosture"] {
         assert!(
             diagnostics.contains(&format!(
                 "Rejected {command} command: Not available on this server"

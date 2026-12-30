@@ -2327,6 +2327,13 @@ impl ServerType for EqEmuRof2 {
     fn wire(&self) -> &'static dyn Wire {
         &Rof2
     }
+
+    /// Camping sends `OP_Camp`, then `OP_Logout` once the timer ends; the
+    /// zone connection closes without a reply that is read (inferred from
+    /// `EQEmu`'s source), so the session ends on the close or its own wait.
+    fn camp(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::camp())
+    }
 }
 
 /// The server type of a server protocol.

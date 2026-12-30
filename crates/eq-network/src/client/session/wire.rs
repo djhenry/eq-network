@@ -526,6 +526,12 @@ impl Wire for Rof2 {
         chat::parse_for(GameDialect::Rof2, opcode, body, include_raw)
     }
 
+    /// The requests built for `RoF2` so far; the rest are refused by name.
+    #[cfg(feature = "rof2")]
+    fn encode(&self, request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
+        eq_network_game::rof2_requests::encode(request, sender)
+    }
+
     #[cfg(feature = "rof2")]
     fn login(
         &self,
@@ -834,7 +840,7 @@ mod tests {
         let say = Request::Command(eq_network_game::command::GameCommand::SendChat(
             OutboundChat::Say("Hail".into()),
         ));
-        for request in [Request::Camp, Request::Jump, say] {
+        for request in [Request::Jump, say] {
             let refused = Rof2.encode(&request, PLAYER).unwrap_err();
             assert!(
                 refused

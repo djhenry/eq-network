@@ -14,8 +14,19 @@ use eq_network::client::{
     CancellationToken, Client, ClientCommand, ClientConfig, ClientEvent, ClientIdentity,
     RunOptions, ServerProtocol,
 };
-use eq_network::world::WorldEvent;
-use std::{env, sync::mpsc, time::Duration};
+use eq_network::world::{CampStatus, WorldEvent};
+use eq_network_game::{
+    stamp::{Stamp, Stamped},
+    zoning::LeaveCommand,
+};
+use std::{
+    env,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
+    time::Duration,
+};
 
 fn setting(name: &str) -> String {
     env::var(name).unwrap_or_else(|_| panic!("set {name}"))
@@ -49,7 +60,12 @@ fn a_rof2_session_enters_a_zone() {
     let mut options = RunOptions::default();
     options.reconnect = false;
     options.reconnect_attempts = 0;
-    options.zone_duration = Some(Duration::from_secs(15));
+    let seconds = env::var("EQ_LIVE_SECONDS")
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(15);
+    options.zone_duration = Some(Duration::from_secs(seconds));
+    let logging_out = AtomicBool::new(false);
     let outcome = client.run_with_commands(&cancel, options, &commands, |event| {
         match &event {
             ClientEvent::World(WorldEvent::ServerSelection { selection_id, .. }) => {
@@ -57,6 +73,26 @@ fn a_rof2_session_enters_a_zone() {
                     selection_id: *selection_id,
                     index: 0,
                 })?;
+            }
+            ClientEvent::World(WorldEvent::Entered {
+                session_id,
+                capabilities,
+                ..
+            }) => {
+                println!("entered; {} capabilities", capabilities.len());
+                // Camping is the one command the test sends, and only when asked.
+                if env::var("EQ_LIVE_CAMP").is_ok() {
+                    choose.send(ClientCommand::Leave(Stamped {
+                        stamp: Stamp::now(*session_id),
+                        command: LeaveCommand::Camp,
+                    }))?;
+                }
+            }
+            ClientEvent::World(WorldEvent::Camp(status)) => {
+                println!("camp {status:?}");
+                if matches!(status, CampStatus::LoggingOut) {
+                    logging_out.store(true, Ordering::Relaxed);
+                }
             }
             ClientEvent::Progress(stage) => println!("stage {stage:?}"),
             ClientEvent::Gap(gap) => println!(
@@ -75,5 +111,8 @@ fn a_rof2_session_enters_a_zone() {
         Ok(())
     });
     println!("outcome {outcome:?}");
-    assert!(outcome.is_ok(), "{outcome:?}");
+    // A camp ends with the server closing the zone connection once the
+    // logout reaches it; anything else must end cleanly.
+    let camped_out = logging_out.load(Ordering::Relaxed);
+    assert!(outcome.is_ok() || camped_out, "{outcome:?}");
 }

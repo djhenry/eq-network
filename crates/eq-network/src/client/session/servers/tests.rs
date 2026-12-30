@@ -188,11 +188,12 @@ fn a_new_server_type_starts_with_every_feature_off() {
 }
 
 #[test]
-fn the_rof2_placeholder_offers_nothing_on_the_refusing_wire() {
+fn the_rof2_placeholder_offers_only_what_is_built_on_its_wire() {
     let rof2 = server_type(ServerProtocol::EqEmuRof2);
     assert_eq!(rof2.dialect(), GameDialect::Rof2);
     let setup = Setup::new("Tester", AutoEat::default());
-    assert!(rof2.features(&setup).is_empty());
+    // Camping is the one feature built for it so far.
+    assert_eq!(rof2.features(&setup).len(), 1);
     assert_eq!(rof2.rules().inventory_moves.value, None);
     assert_eq!(rof2.rules().chat_link_growth.value, None);
     assert!(!rof2.rules().considers_by_level.value);
