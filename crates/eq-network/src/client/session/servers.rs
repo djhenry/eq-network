@@ -2335,6 +2335,13 @@ impl ServerType for EqEmuRof2 {
         offer(shared::camp())
     }
 
+    /// The player's own walking, running and turning go out on
+    /// `OP_ClientUpdate`. Falls, jumps and swimming are left off: their
+    /// `RoF2` rules are unread, and the wire refuses a jump.
+    fn motion(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::motion(false, false, None))
+    }
+
     /// Saying, telling and the channels go out on `OP_ChannelMessage`.
     fn talk(&self, setup: &Setup<'_>) -> Provided {
         offer(shared::talk(setup))

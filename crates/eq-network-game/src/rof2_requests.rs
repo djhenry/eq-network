@@ -6,7 +6,7 @@
 //! The opcodes are the ones a `RoF2` session of another client was seen to
 //! use against a `RoF2` `EQEmu` world; the bodies are inferred from the
 //! server's source until a line below says it was watched.
-use crate::{command::EncodedCommand, request::Request, request::Sender};
+use crate::{command::EncodedCommand, movement::PositionPacket, request::Request, request::Sender};
 use anyhow::{ensure, Result};
 
 /// `OP_Camp`: starts the server's camp timer. The server reads no body.
@@ -16,8 +16,44 @@ pub const LOGOUT_OPCODE: u16 = 0x4ac6;
 /// `OP_SpawnAppearance`: `SpawnAppearance_Struct`, the spawn, the kind of
 /// change and its value, the layout Titanium also uses.
 pub const SPAWN_APPEARANCE_OPCODE: u16 = 0x0971;
+/// `OP_ClientUpdate`: `PlayerPositionUpdateClient_Struct`, 46 bytes.
+pub const POSITION_OPCODE: u16 = 0x7dfc;
+/// The length of the player's own position update.
+const POSITION_LENGTH: usize = 46;
 /// The appearance kind that sets the posture (`AT_Anim`).
 const POSTURE_KIND: u16 = 14;
+
+/// The player's own position update, in the order `RoF2`'s
+/// `PlayerPositionUpdateClient_Struct` holds it: the sequence and spawn,
+/// the vehicle and an unread word (both 0), then the x delta, the heading
+/// (12 bits of a word, four to the unit), x, the z delta, z, y, the
+/// animation (10 bits of a word), the y delta and the turn rate (10 bits of
+/// a word, signed). The values are the ones Titanium's update carries, and
+/// z is the height the caller gives, as it is there (layout inferred from
+/// `EQEmu`'s source).
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Masked to their fields.
+fn position(sample: PositionPacket) -> Result<EncodedCommand> {
+    sample.check()?;
+    let mut body = Vec::with_capacity(POSITION_LENGTH);
+    body.extend_from_slice(&sample.sequence.to_le_bytes());
+    body.extend_from_slice(&sample.spawn_id.to_le_bytes());
+    body.extend_from_slice(&[0; 6]);
+    body.extend_from_slice(&sample.delta[0].to_le_bytes());
+    let heading = (sample.position.heading.rem_euclid(512.0) * 4.0) as u32 & 0x0fff;
+    body.extend_from_slice(&heading.to_le_bytes());
+    body.extend_from_slice(&sample.position.x.to_le_bytes());
+    body.extend_from_slice(&sample.delta[2].to_le_bytes());
+    body.extend_from_slice(&sample.position.z.to_le_bytes());
+    body.extend_from_slice(&sample.position.y.to_le_bytes());
+    body.extend_from_slice(&(i32::from(sample.animation) as u32 & 0x3ff).to_le_bytes());
+    body.extend_from_slice(&sample.delta[1].to_le_bytes());
+    body.extend_from_slice(&(i32::from(sample.delta_heading) as u32 & 0x3ff).to_le_bytes());
+    debug_assert_eq!(body.len(), POSITION_LENGTH);
+    Ok(EncodedCommand {
+        opcode: POSITION_OPCODE,
+        body,
+    })
+}
 
 /// The packet for one request, or a refusal naming the request.
 ///
@@ -46,6 +82,7 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
                 body,
             })
         }
+        Request::Position(sample) => position(*sample),
         // Each command family has its own `RoF2` arm in the encoder, and
         // refuses by name where it has none.
         Request::Command(command) => {
@@ -59,6 +96,7 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
 mod tests {
     use super::*;
     use crate::command::Posture;
+    use crate::{movement::PositionPacket, world::Position};
 
     const PLAYER: Sender<'static> = Sender {
         name: "Tester",
@@ -104,6 +142,88 @@ mod tests {
                 spawn_id,
             };
             assert!(encode(&Request::Posture(Posture::Sitting), sender).is_err());
+        }
+    }
+
+    fn sample() -> PositionPacket {
+        PositionPacket {
+            spawn_id: 0x1234,
+            sequence: 0x0506,
+            position: Position {
+                x: 11.5,
+                y: -22.25,
+                z: 33.125,
+                heading: 100.5,
+            },
+            delta: [1.5, -2.5, 3.5],
+            animation: 46,
+            delta_heading: -3,
+        }
+    }
+
+    fn float(body: &[u8], at: usize) -> f32 {
+        f32::from_le_bytes(body[at..at + 4].try_into().unwrap())
+    }
+
+    fn word(body: &[u8], at: usize) -> u32 {
+        u32::from_le_bytes(body[at..at + 4].try_into().unwrap())
+    }
+
+    #[test]
+    fn a_position_update_puts_each_value_where_the_server_reads_it() {
+        let sent = encode(&Request::Position(sample()), PLAYER).unwrap();
+        assert_eq!(sent.opcode, 0x7dfc);
+        let body = &sent.body;
+        assert_eq!(body.len(), 46);
+        assert_eq!(&body[0..2], &0x0506u16.to_le_bytes(), "sequence");
+        assert_eq!(&body[2..4], &0x1234u16.to_le_bytes(), "spawn");
+        assert_eq!(&body[4..10], &[0; 6], "vehicle and the unread word");
+        assert_eq!(float(body, 10), 1.5, "delta x");
+        assert_eq!(word(body, 14), 402, "heading, 4 to the unit");
+        assert_eq!(float(body, 18), 11.5, "x");
+        assert_eq!(float(body, 22), 3.5, "delta z");
+        assert_eq!(float(body, 26), 33.125, "z");
+        assert_eq!(float(body, 30), -22.25, "y");
+        assert_eq!(word(body, 34), 46, "animation");
+        assert_eq!(float(body, 38), -2.5, "delta y");
+        assert_eq!(word(body, 42), 0x3fd, "turn rate, ten bits");
+    }
+
+    #[test]
+    fn a_heading_wraps_into_its_revolution_and_a_gait_keeps_its_sign_in_ten_bits() {
+        for (heading, wire) in [
+            (0.0, 0),
+            (511.75, 2047),
+            (512.0, 0),
+            (-1.0, 2044),
+            (640.0, 512),
+        ] {
+            let mut moved = sample();
+            moved.position.heading = heading;
+            let sent = encode(&Request::Position(moved), PLAYER).unwrap();
+            assert_eq!(word(&sent.body, 14), wire, "heading {heading}");
+        }
+        for (animation, wire) in [(0, 0), (511, 511), (-1, 0x3ff), (-512, 0x200)] {
+            let mut moved = sample();
+            moved.animation = animation;
+            let sent = encode(&Request::Position(moved), PLAYER).unwrap();
+            assert_eq!(word(&sent.body, 34), wire, "animation {animation}");
+        }
+    }
+
+    #[test]
+    fn a_position_the_packet_cannot_carry_is_refused_rather_than_cut() {
+        let mut bad = [sample(); 5];
+        bad[0].spawn_id = 0;
+        bad[1].position.x = f32::NAN;
+        bad[2].delta[1] = f32::INFINITY;
+        bad[3].animation = 512;
+        bad[4].delta_heading = -513;
+        for moved in bad {
+            assert!(
+                encode(&Request::Position(moved), PLAYER).is_err(),
+                "{moved:?}"
+            );
         }
     }
 

@@ -485,6 +485,18 @@ fn rof2_loot_titles() -> Vec<(u16, Vec<u8>)> {
 /// update or timer a feature would wake for in the first seconds.
 const IDLE: Duration = Duration::from_millis(1500);
 
+/// What an admitted `RoF2` player sends on entry, in order: the entry, the
+/// spawn request, the ready, and the player's own position where it stands.
+const ENTRY: [u16; 4] = [0x5089, 0x35fa, 0x345d, 0x7dfc];
+
+/// What an admitted `RoF2` player is offered: what is built.
+const OFFERED: [Capability; 4] = [
+    Capability::Moving,
+    Capability::Talking,
+    Capability::Camping,
+    Capability::Posture,
+];
+
 /// Runs a `RoF2` session through its entry and idle time: what it sent, the
 /// diagnostics, the events, and whether it was admitted.
 fn rof2_session(
@@ -570,10 +582,8 @@ fn rof2_session(
 #[test]
 fn an_admitted_rof2_session_sends_nothing_past_its_entry_and_reads_no_other_generations_layout() {
     let (sent, diagnostics, events, _) = rof2_session(true, None);
-    // The entry, the spawn request and the ready, and nothing in the zone
-    // through the idle time.
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
-    // The player is admitted, and offered only what is built: talking, camping and posture.
+    // Only the entry and the player's own position go out.
+    assert_eq!(sent, ENTRY);
     let entered = events.iter().find_map(|event| match event {
         WorldEvent::Entered {
             capabilities,
@@ -585,15 +595,7 @@ fn an_admitted_rof2_session_sends_nothing_past_its_entry_and_reads_no_other_gene
     });
     assert_eq!(
         entered,
-        Some((
-            vec![
-                Capability::Talking,
-                Capability::Camping,
-                Capability::Posture
-            ],
-            Vec::new(),
-            "example".into()
-        ))
+        Some((OFFERED.to_vec(), Vec::new(), "example".into()))
     );
     // A message numbered as Titanium's spawn is told by number and length,
     // not read as one, and as unlisted, since no RoF2 stage reads it.
@@ -690,7 +692,7 @@ fn an_admitted_rof2_session_sends_nothing_past_its_entry_and_reads_no_other_gene
 #[test]
 fn an_admitted_rof2_session_hands_the_host_each_look_and_health_message() {
     let (sent, _, events, _) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     // Each look and health message reaches the host as one event (6.518).
     let looks: Vec<String> = events
         .iter()
@@ -746,7 +748,7 @@ fn an_admitted_rof2_session_hands_the_host_its_news_and_combat_and_dies_in_place
     let (sent, diagnostics, events, _) = rof2_session(true, None);
     // Nothing is sent in answer, the death included: no feature is offered
     // and the handoff still refuses, so no zone change starts.
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let news: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -802,7 +804,7 @@ fn an_admitted_rof2_session_hands_the_host_its_news_and_combat_and_dies_in_place
 #[test]
 fn an_admitted_rof2_session_records_its_chat_and_the_servers_lines() {
     let (sent, diagnostics, _, records) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let chat: Vec<(String, String, String)> = records
         .iter()
         .map(|record| {
@@ -835,7 +837,7 @@ fn an_admitted_rof2_session_records_its_chat_and_the_servers_lines() {
 fn an_admitted_rof2_session_hands_the_host_its_casting_stun_and_illusions() {
     let (sent, diagnostics, events, _) = rof2_session(true, None);
     // The stun of the player sends nothing either.
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let casting: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -882,7 +884,7 @@ fn an_admitted_rof2_session_hands_the_host_its_casting_stun_and_illusions() {
 #[test]
 fn an_admitted_rof2_session_hands_the_host_its_buffs() {
     let (sent, diagnostics, events, _) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let buffs: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -915,7 +917,7 @@ fn an_admitted_rof2_session_hands_the_host_its_buffs() {
 fn an_admitted_rof2_session_hands_the_host_its_spell_book_and_gems() {
     use eq_network_game::spells::SpellUpdate;
     let (sent, diagnostics, events, _) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let book: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -955,7 +957,7 @@ fn an_admitted_rof2_session_hands_the_host_its_spell_book_and_gems() {
 fn an_admitted_rof2_session_hands_the_host_its_mana_and_endurance_pools() {
     use eq_network_game::world::Pool;
     let (sent, diagnostics, events, _) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let pools: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -1027,7 +1029,7 @@ fn an_admitted_rof2_session_hands_the_host_its_mana_and_endurance_pools() {
 fn an_admitted_rof2_session_hands_the_host_its_doors_objects_and_weather() {
     use eq_network_game::{clock::Weather, doors::DoorUpdate, objects::ObjectUpdate};
     let (sent, diagnostics, events, _) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let world: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -1081,7 +1083,7 @@ fn an_admitted_rof2_session_hands_the_host_its_rolls_assists_and_effects() {
         socials::{Assisted, Roll},
     };
     let (sent, diagnostics, events, _) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let read: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -1145,7 +1147,7 @@ fn an_admitted_rof2_session_hands_the_host_its_targets_rewards_and_answers() {
         bind_wound::{BindWoundEnd, BindWoundUpdate},
     };
     let (sent, diagnostics, events, _) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let read: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -1198,7 +1200,7 @@ fn an_admitted_rof2_session_hands_the_host_its_targets_rewards_and_answers() {
 #[test]
 fn an_admitted_rof2_session_hands_the_host_its_rewards_renames_titles_and_change() {
     let (sent, diagnostics, events, _) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let read: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -1242,7 +1244,7 @@ fn an_admitted_rof2_session_hands_the_host_its_loot_titles_and_surname() {
         names::TitleChange,
     };
     let (sent, diagnostics, events, _) = rof2_session(true, None);
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d]);
+    assert_eq!(sent, ENTRY);
     let read: Vec<&str> = events
         .iter()
         .filter_map(|event| match event {
@@ -1308,10 +1310,13 @@ fn a_rof2_session_with_a_player_at_the_controls_refuses_rather_than_sends() {
         .unwrap();
     let (sent, diagnostics, events, _) = rof2_session(true, Some((&sender, &receiver)));
     // The entry went out, then the chat line as `OP_ChannelMessage`, `OP_Camp`
-    // and the player's own posture as `OP_SpawnAppearance`: all are built for
-    // it. The posture of a spawn that is not the player's is refused by the
+    // and the player's own posture as `OP_SpawnAppearance`, then the player's
+    // position as `OP_ClientUpdate`: all are built for it. The posture of a spawn that is not the player's is refused by the
     // posture feature, and nothing is sent for it.
-    assert_eq!(sent, [0x5089, 0x35fa, 0x345d, 0x2b2d, 0x28ec, 0x0971]);
+    assert_eq!(
+        sent,
+        [&ENTRY[..3], &[0x2b2d, 0x28ec, 0x0971], &ENTRY[3..]].concat()
+    );
     assert!(
         diagnostics.contains(&"Rejected a posture for another spawn".to_owned()),
         "{diagnostics:?}"

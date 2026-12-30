@@ -18,7 +18,12 @@ use eq_network::world::{CampStatus, WorldEvent};
 use eq_network_game::{
     chat::OutboundChat,
     command::{Posture, PostureCommand},
+    movement::{
+        MotionAnswer, MotionCommand, MovementMode, MovementRequest, SpeedInputState, SpeedInputs,
+        StepCommand,
+    },
     stamp::{Stamp, Stamped},
+    world::Position,
     zoning::LeaveCommand,
 };
 use std::{
@@ -52,9 +57,77 @@ fn posture(session_id: u64, spawn_id: u16, posture: Posture) -> ClientCommand {
     })
 }
 
-#[test]
-#[ignore = "requires a RoF2 EQEmu server and an account on it"]
-fn a_rof2_session_enters_a_zone() {
+/// What the host owes the motion guard after an answer: its speed inputs when
+/// asked, and then, once it has a speed, a paced walk if `EQ_LIVE_WALK` is set.
+fn answered(
+    event: &MotionAnswer,
+    entered: Option<(u64, Position)>,
+    walked: &AtomicBool,
+    choose: &mpsc::Sender<ClientCommand>,
+) -> anyhow::Result<()> {
+    println!("motion answer {event:?}");
+
+    match (event, entered, env::var("EQ_LIVE_WALK")) {
+        // The host owes the guard its speed inputs, as for any
+        // generation; a plain rate, no load.
+        (MotionAnswer::SpeedInputsRequired { revision }, Some((id, _)), Ok(_)) => {
+            choose.send(ClientCommand::Motion(Stamp::now(id).on(
+                MotionCommand::SpeedInputs {
+                    revision: *revision,
+                    report_id: *revision,
+                    state: SpeedInputState::Ready(SpeedInputs {
+                        eqmac_fatigue: None,
+                        rate: 0,
+                        weight: 0,
+                        capacity: 100,
+                    }),
+                },
+            )))?;
+        }
+        // Once it has a speed, a paced walk forward from where the
+        // zone put the player: a step every 100 ms, each a little
+        // under what the speed allows, as a host's frames would
+        // be. The guard refuses samples that come too close.
+        (
+            MotionAnswer::State {
+                units_per_second: Some(speed),
+                ..
+            },
+            Some((id, at)),
+            Ok(units),
+        ) if !walked.swap(true, Ordering::Relaxed) => {
+            let (speed, units) = (*speed, units.parse::<f32>().unwrap_or(3.0));
+            let sender = choose.clone();
+            std::thread::spawn(move || {
+                let (sin, cos) = (at.heading / 512.0 * std::f32::consts::TAU).sin_cos();
+                let each = speed * 0.1 * 0.8;
+                let mut gone = 0.0;
+                std::thread::sleep(Duration::from_millis(200));
+                while gone < units {
+                    gone = (gone + each).min(units);
+                    let to = Position {
+                        x: at.x + gone * sin,
+                        y: at.y + gone * cos,
+                        ..at
+                    };
+                    let step = StepCommand::Move(MovementRequest::new(MovementMode::Forward, to));
+                    if sender
+                        .send(ClientCommand::Step(Stamp::now(id).on(step)))
+                        .is_err()
+                    {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            });
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// The client and run options the environment describes.
+fn connect() -> (Client, RunOptions) {
     let mut config = ClientConfig::for_protocol(
         ServerProtocol::EqEmuRof2,
         setting("EQ_LIVE_ACCOUNT"),
@@ -65,8 +138,6 @@ fn a_rof2_session_enters_a_zone() {
     config.host = setting("EQ_LIVE_HOST");
     config.port = setting("EQ_LIVE_PORT").parse().unwrap();
     let client = Client::new(config, ClientIdentity::new("live-test", "live-test")).unwrap();
-    let cancel = CancellationToken::default();
-    let (choose, commands) = mpsc::channel::<ClientCommand>();
     let mut options = RunOptions::default();
     options.reconnect = false;
     options.reconnect_attempts = 0;
@@ -75,9 +146,20 @@ fn a_rof2_session_enters_a_zone() {
         .and_then(|text| text.parse().ok())
         .unwrap_or(15);
     options.zone_duration = Some(Duration::from_secs(seconds));
+    (client, options)
+}
+
+#[test]
+#[ignore = "requires a RoF2 EQEmu server and an account on it"]
+fn a_rof2_session_enters_a_zone() {
+    let (client, options) = connect();
+    let cancel = CancellationToken::default();
+    let (choose, commands) = mpsc::channel::<ClientCommand>();
     let logging_out = AtomicBool::new(false);
     let session = AtomicU64::new(0);
     let own = AtomicU32::new(0);
+    let entry = std::sync::Mutex::new(None::<(u64, Position)>);
+    let walked = AtomicBool::new(false);
     let seen = AtomicU32::new(0);
     let outcome = client.run_with_commands(&cancel, options, &commands, |event| {
         match &event {
@@ -94,9 +176,9 @@ fn a_rof2_session_enters_a_zone() {
                 ..
             }) => {
                 println!("entered; {} capabilities", capabilities.len());
+                own.store(u32::from(player.spawn_id), Ordering::Relaxed);
                 if env::var("EQ_LIVE_SIT").is_ok() {
                     session.store(*session_id, Ordering::Relaxed);
-                    own.store(u32::from(player.spawn_id), Ordering::Relaxed);
                     choose.send(posture(*session_id, player.spawn_id, Posture::Sitting))?;
                 }
                 // One line to the guild channel, only when asked: a guildless
@@ -104,6 +186,7 @@ fn a_rof2_session_enters_a_zone() {
                 if env::var("EQ_LIVE_SAY").is_ok() {
                     choose.send(ClientCommand::SendChat(OutboundChat::Say("hello".into())))?;
                 }
+                *entry.lock().unwrap() = Some((*session_id, player.position));
                 // Camping is the one command the test sends, and only when asked.
                 if env::var("EQ_LIVE_CAMP").is_ok() {
                     choose.send(ClientCommand::Leave(Stamped {
@@ -117,6 +200,15 @@ fn a_rof2_session_enters_a_zone() {
                 if matches!(status, CampStatus::LoggingOut) {
                     logging_out.store(true, Ordering::Relaxed);
                 }
+            }
+            ClientEvent::World(WorldEvent::MotionAnswer(answer)) => {
+                let entered = *entry.lock().unwrap();
+                answered(&answer.event, entered, &walked, &choose)?;
+            }
+            ClientEvent::World(WorldEvent::Position {
+                spawn_id, position, ..
+            }) if own.load(Ordering::Relaxed) == u32::from(*spawn_id) => {
+                println!("own position now {position:?}");
             }
             ClientEvent::World(WorldEvent::Posture { spawn_id, posture }) => {
                 println!("posture of {spawn_id}: {posture:?}");
