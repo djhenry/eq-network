@@ -16,13 +16,14 @@ use eq_network::client::{
 };
 use eq_network::world::{CampStatus, WorldEvent};
 use eq_network_game::{
+    command::{Posture, PostureCommand},
     stamp::{Stamp, Stamped},
     zoning::LeaveCommand,
 };
 use std::{
     env,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
         mpsc,
     },
     time::Duration,
@@ -40,6 +41,14 @@ fn kind(event: &ClientEvent) -> String {
         Some(inner) => format!("{outer}/{inner}"),
         None => outer,
     }
+}
+
+/// A request to sit, stand or duck, made in the admission it names.
+fn posture(session_id: u64, spawn_id: u16, posture: Posture) -> ClientCommand {
+    ClientCommand::Posture(Stamped {
+        stamp: Stamp::now(session_id),
+        command: PostureCommand::Set { spawn_id, posture },
+    })
 }
 
 #[test]
@@ -66,6 +75,9 @@ fn a_rof2_session_enters_a_zone() {
         .unwrap_or(15);
     options.zone_duration = Some(Duration::from_secs(seconds));
     let logging_out = AtomicBool::new(false);
+    let session = AtomicU64::new(0);
+    let own = AtomicU32::new(0);
+    let seen = AtomicU32::new(0);
     let outcome = client.run_with_commands(&cancel, options, &commands, |event| {
         match &event {
             ClientEvent::World(WorldEvent::ServerSelection { selection_id, .. }) => {
@@ -77,9 +89,15 @@ fn a_rof2_session_enters_a_zone() {
             ClientEvent::World(WorldEvent::Entered {
                 session_id,
                 capabilities,
+                player,
                 ..
             }) => {
                 println!("entered; {} capabilities", capabilities.len());
+                if env::var("EQ_LIVE_SIT").is_ok() {
+                    session.store(*session_id, Ordering::Relaxed);
+                    own.store(u32::from(player.spawn_id), Ordering::Relaxed);
+                    choose.send(posture(*session_id, player.spawn_id, Posture::Sitting))?;
+                }
                 // Camping is the one command the test sends, and only when asked.
                 if env::var("EQ_LIVE_CAMP").is_ok() {
                     choose.send(ClientCommand::Leave(Stamped {
@@ -94,6 +112,9 @@ fn a_rof2_session_enters_a_zone() {
                     logging_out.store(true, Ordering::Relaxed);
                 }
             }
+            ClientEvent::World(WorldEvent::Posture { spawn_id, posture }) => {
+                println!("posture of {spawn_id}: {posture:?}");
+            }
             ClientEvent::Progress(stage) => println!("stage {stage:?}"),
             ClientEvent::Gap(gap) => println!(
                 "gap {:?} opcode {:#06x} {:?} x{} len {}..{} {:?}",
@@ -107,6 +128,16 @@ fn a_rof2_session_enters_a_zone() {
             ),
             ClientEvent::Diagnostic(text) => println!("diagnostic {text}"),
             other => println!("event {}", kind(other)),
+        }
+        // Sitting is undone a while later, so the character is left standing.
+        if session.load(Ordering::Relaxed) != 0 && seen.fetch_add(1, Ordering::Relaxed) == 40 {
+            let spawn = u16::try_from(own.load(Ordering::Relaxed)).unwrap();
+            choose.send(posture(
+                session.load(Ordering::Relaxed),
+                spawn,
+                Posture::Standing,
+            ))?;
+            println!("stood up");
         }
         Ok(())
     });

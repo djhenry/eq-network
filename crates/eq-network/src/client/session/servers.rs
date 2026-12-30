@@ -2334,6 +2334,12 @@ impl ServerType for EqEmuRof2 {
     fn camp(&self, _setup: &Setup<'_>) -> Provided {
         offer(shared::camp())
     }
+
+    /// Sitting, standing and ducking send the posture's spawn appearance;
+    /// the posture rules are the generation's own rows.
+    fn posture(&self, _setup: &Setup<'_>) -> Provided {
+        offer(Box::new(Stances))
+    }
 }
 
 /// The server type of a server protocol.
