@@ -61,7 +61,12 @@ fn a_rof2_session_enters_a_zone() {
             ClientEvent::Progress(stage) => println!("stage {stage:?}"),
             ClientEvent::Gap(gap) => println!(
                 "gap {:?} opcode {:#06x} {:?} x{} len {}..{} {:?}",
-                gap.stage, gap.opcode, gap.name, gap.count, gap.min_length, gap.max_length,
+                gap.stage,
+                gap.opcode,
+                gap.name,
+                gap.count,
+                gap.min_length,
+                gap.max_length,
                 gap.kind
             ),
             ClientEvent::Diagnostic(text) => println!("diagnostic {text}"),

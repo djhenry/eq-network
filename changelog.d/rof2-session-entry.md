@@ -1,0 +1,6 @@
+- A build with the `rof2` feature now accepts `ServerProtocol::EqEmuRof2`
+  (named `eqemu_rof2` or `rof2`): a session logs in, chooses a character and
+  enters its zone on a RoF2 `EQEmu` server, recording what the zone sends and
+  sending no commands. The world login info is 464 bytes, the length a RoF2
+  world answered on a live server; the 488 bytes built before drew no answer.
+  The default build still refuses RoF2.

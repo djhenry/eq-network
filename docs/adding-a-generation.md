@@ -82,13 +82,18 @@ has an answer. What has been written for RoF2 beyond those answers is behind the
   still answers for RoF2 and never needs a `cfg`.
 - `contrib/check.ps1` lints and tests both builds, so neither can rot. eq-client and its releases
   use the default one.
-- A configuration for `EqEmuRof2` is refused in both builds. Without the feature the refusal names
-  it. To start work on RoF2, build with `--features rof2` and follow the list below.
+- A configuration for `EqEmuRof2` is refused without the feature, and the refusal names it. With
+  the feature it is accepted, and a session reaches the zone. To work on RoF2, build with
+  `--features rof2` and follow the list below.
 
 With the feature on, the state is:
 
-- `ClientConfig` validation refuses `EqEmuRof2`, so no session starts and nothing is sent. The
-  variant has no `FromStr` name, so no setting can choose it.
+- `ClientConfig` validation accepts `EqEmuRof2`, and its `FromStr` names are `eqemu_rof2` and
+  `rof2`. Server filters pass for it only when none is set, since it has no filter packet. A
+  session logs in, chooses a character, follows the handoff and enters the zone, which a live
+  run on a RoF2 `EQEmu` world showed (`tests/live_rof2.rs`, ignored; it reads the server and
+  login from `EQ_LIVE_*`). The only thing that run changed was the login info's length. The
+  zone's other messages the session does not read yet are counted as gaps.
 - The `Rof2` wire keeps every refusing default. `EqEmuRof2` offers no features and copies no
   `EqEmu` rule.
 - Every packet layout refuses it ("not built for RoF2 yet"). Program rules without a read are
@@ -97,8 +102,8 @@ With the feature on, the state is:
   arm. Where a function carries `#[expect(clippy::match_same_arms)]` for its RoF2 arms, the
   expectation fails once no arm matches Titanium's any more, so it leaves with the last one.
 
-Built since, from `EQEmu`'s public source and labelled inferred for `RoF2` (6.497), and still
-unreachable because validation refuses the generation:
+Built since, from `EQEmu`'s public source and labelled inferred for `RoF2` (6.497), and now
+reached by a session in the feature build:
 
 - The login stage: Titanium's exchange read through `RoF2`'s login server opcodes
   (`LoginOpcodes::ROF2`), skipping the expansion list newer clients may be sent. It is tested

@@ -108,10 +108,11 @@ pub enum ServerProtocol {
     /// A stock TAKP (`EQMacEmu`) server speaking the Windows TAKP/EQMac
     /// protocol, without Quarm's own rules (for example a local test server).
     Takp,
-    /// A stock `EQEmu` server played with the `RoF2` client. A placeholder:
-    /// a configuration naming it is refused before anything is sent, its
-    /// generation's wire refuses every stage, and it offers no features. It
-    /// has no name to choose it by ([`FromStr`] refuses it).
+    /// A stock `EQEmu` server played with the `RoF2` client. Built only with
+    /// the `rof2` feature: a session logs in, enters a character's zone and
+    /// records what it sends. Its wire refuses every command and it offers no
+    /// features. Without the feature a configuration naming it is refused
+    /// before anything is sent, and [`FromStr`] refuses its name.
     EqEmuRof2,
 }
 
