@@ -1,5 +1,5 @@
 //! The readers against bodies built from the field list by [`super::samples`].
-use super::samples::{guild_listing, profile_body, set_length, spawn_body, Sample};
+use super::samples::{book_word, guild_listing, profile_body, set_length, spawn_body, Sample};
 use super::*;
 
 fn sample_player(sample: &Sample) -> Result<PlayerState> {
@@ -865,8 +865,19 @@ fn rof2s_zone_decoder_makes_each_record_one_spawn_and_a_refused_one_unreadable()
         panic!("{messages:?}");
     };
     assert!(!error.contains("a_rat"), "{error}");
-    // Nothing else is read yet.
-    assert!(rof2(PROFILE_OPCODE, &profile_body(&Sample::default()).bytes).is_empty());
+    // The profile says only its spell book; its other fields are the entry's.
+    assert!(matches!(
+        rof2(PROFILE_OPCODE, &profile_body(&Sample::default()).bytes).as_slice(),
+        [Message::Event(WorldEvent::SpellBook(_))]
+    ));
+    // A profile that is not the encoder's says so, in its part.
+    assert!(matches!(
+        rof2(PROFILE_OPCODE, &[0; 6]).as_slice(),
+        [Message::Unreadable {
+            part: Part::Spells,
+            ..
+        }]
+    ));
 }
 
 use super::samples::{despawn_body, update_body};
@@ -1068,4 +1079,18 @@ fn rof2s_zone_decoder_reads_movement_and_removal_as_one_event_each() {
     // Stock EQEmu sends neither OP_MobUpdate nor OP_NPCMoveUpdate.
     assert!(rof2(0x2c84, &[0; 24]).is_empty());
     assert!(rof2(0x5892, &[0; 24]).is_empty());
+}
+
+#[test]
+fn the_profile_book_has_its_720_slots_and_each_spell_where_it_is_written() {
+    let body = profile_body(&Sample::default()).bytes;
+    let book = spell_book(&body).unwrap();
+    assert_eq!(book.slots().len(), 720);
+    for slot in 0..720 {
+        let expected = match book_word(slot) {
+            u32::MAX => None,
+            id => Some(id),
+        };
+        assert_eq!(book.slots().get(slot as usize), Some(&expected), "{slot}");
+    }
 }

@@ -497,8 +497,9 @@ const IDLE: Duration = Duration::from_millis(1500);
 const ENTRY: [u16; 5] = [0x5089, 0x35fa, 0x345d, 0x0971, 0x7dfc];
 
 /// What an admitted `RoF2` player is offered: what is built.
-const OFFERED: [Capability; 17] = [
+const OFFERED: [Capability; 19] = [
     Capability::Casting,
+    Capability::Spellbook,
     Capability::Inventory,
     Capability::Trading,
     Capability::Moving,
@@ -510,6 +511,7 @@ const OFFERED: [Capability; 17] = [
     Capability::Doors,
     Capability::Who,
     Capability::Pets,
+    Capability::MovingSpells,
     Capability::Grouping,
     Capability::Raiding,
     Capability::Posture,
@@ -994,11 +996,22 @@ fn an_admitted_rof2_session_hands_the_host_its_spell_book_and_gems() {
         })
         .collect();
     assert_eq!(book, ["memorized", "bar", "swap", "deleted"]);
-    // The session's spell book is Titanium's and `EQMac`'s alone: an
-    // admitted RoF2 session keeps no book and answers nothing (6.532).
-    assert!(!events
+    // The player's book comes from the profile: its 720 slots, the spells
+    // written there and the rest empty, handed over once at the entry.
+    let books: Vec<_> = events
         .iter()
-        .any(|event| matches!(event, WorldEvent::SpellBook(_) | WorldEvent::BookAction(_))));
+        .filter_map(|event| match event {
+            WorldEvent::SpellBook(book) => Some(book),
+            _ => None,
+        })
+        .collect();
+    let [book] = books.as_slice() else {
+        panic!("{books:?}");
+    };
+    assert_eq!(book.slots().len(), 720);
+    assert_eq!(book.slots().get(..2), Some(&[Some(200), Some(201)][..]));
+    assert_eq!(book.slots().get(719), Some(&Some(9000)));
+    assert_eq!(book.slots().get(2), Some(&None));
     for opcode in ["0x217c", "0x0efa", "0x3358"] {
         assert!(
             !diagnostics.iter().any(|line| line.contains(opcode)),

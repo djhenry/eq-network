@@ -199,6 +199,10 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
         Request::MoveCoins(transfer) => transfer.encode_rof2(),
         Request::InviteToGroup { name, .. } => crate::rof2_group::invite(name, sender.name),
         Request::FollowGroup(inviter) => crate::rof2_group::follow(inviter, sender.name),
+        Request::Memorize { gem, spell_id } => Ok(crate::rof2_spellbook::memorize(*gem, *spell_id)),
+        Request::Forget { gem, spell_id } => Ok(crate::rof2_spellbook::forget(*gem, *spell_id)),
+        Request::Scribe { slot, spell_id } => Ok(crate::rof2_spellbook::scribe(*slot, *spell_id)),
+        Request::SwapSpells { from, to } => Ok(crate::rof2_spellbook::swap(*from, *to)),
         Request::GuildMotd(guild_id) => crate::rof2_guild::get_motd(*guild_id, sender.name),
         Request::AnswerGuildInvite {
             inviter,

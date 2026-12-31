@@ -2424,6 +2424,16 @@ impl ServerType for EqEmuRof2 {
         offer(Box::new(Guilds::new(setup.guild_roster.clone())))
     }
 
+    /// The book is read from the player's profile (720 slots, inferred from
+    /// `EQEmu`'s `ENCODE(OP_PlayerProfile)`), and memorizing, forgetting,
+    /// scribing and moving spells send the Titanium bodies under `RoF2`'s
+    /// opcodes (`MemorizeSpell_Struct` and `SwapSpell_Struct` have no `RoF2`
+    /// patch; inferred). Deleting a spell stays off until the server's rule
+    /// is answered.
+    fn spellbook(&self, setup: &Setup<'_>) -> Provided {
+        offer(shared::spellbook(self.rules(), setup))
+    }
+
     /// Opening a corpse, taking an item from it and closing it send the
     /// `RoF2` loot requests, and its items are read from the item packets
     /// (inferred), under `EQEmu`'s looting rules.

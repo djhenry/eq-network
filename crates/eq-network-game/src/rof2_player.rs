@@ -194,6 +194,7 @@ struct Profile {
     attributes: [u32; 7],
     skills: Vec<u32>,
     disciplines: Vec<u32>,
+    book: Vec<u32>,
     gems: Vec<u32>,
     refresh: Vec<u32>,
     endurance: u32,
@@ -266,7 +267,7 @@ fn profile(body: &[u8]) -> Result<Profile> {
     read.count(counts::TIMESTAMPS2, "second timestamp")?;
     read.skip(100 * 4)?;
     read.count(counts::SPELLBOOK, "spellbook")?;
-    read.skip(720 * 4)?;
+    let book = read.words(720)?;
     read.count(counts::GEMS, "gem")?;
     let gems = read.words(16)?;
     read.count(counts::REFRESH, "gem refresh")?;
@@ -360,6 +361,7 @@ fn profile(body: &[u8]) -> Result<Profile> {
         attributes,
         skills,
         disciplines,
+        book,
         gems,
         refresh,
         endurance,
@@ -916,6 +918,17 @@ fn own_spawn(body: &[u8]) -> Result<Spawn> {
         guild: record.guild,
         guild_rank: record.guild_rank,
     })
+}
+
+/// The spell book `RoF2`'s profile holds: 720 slots, each the spell's number
+/// or empty.
+///
+/// # Errors
+/// Refuses what [`player`] refuses of the profile.
+pub fn spell_book(profile_body: &[u8]) -> Result<crate::spells::SpellBook> {
+    Ok(crate::spells::SpellBook::from_words(
+        &profile(profile_body)?.book,
+    ))
 }
 
 /// The player from `RoF2`'s profile and own spawn. `revolution` is the

@@ -44,7 +44,7 @@ const LOOT_ALL: &[Part] = &[Part(
 )];
 /// What the entry leaves unread of `RoF2`'s profile (6.502).
 const PROFILE: &[Part] = &[Part(
-    "gems 9 to 12, the spellbook, coins, buffs, alternate advancement, the 20 bandoliers and \
+    "gems 9 to 12, coins, buffs, alternate advancement, the 20 bandoliers and \
      5 potion belt slots (owed, as Titanium's 6.559), and the rest of the profile",
     Planned(Rof2),
 )];
@@ -172,6 +172,16 @@ fn items(opcode: u16) -> Option<ServerMessage> {
     })
 }
 
+/// The player's profile: the entry reads what it needs and the zone hands the
+/// host the spell book.
+fn profile() -> ServerMessage {
+    sent(
+        "OP_PlayerProfile",
+        ROF2,
+        Partly(&[Admission, Zone], PROFILE),
+    )
+}
+
 /// Every other message stock `EQEmu` sends the `RoF2` client.
 fn rest(opcode: u16) -> Option<ServerMessage> {
     Some(match opcode {
@@ -197,7 +207,7 @@ fn rest(opcode: u16) -> Option<ServerMessage> {
         // The zone's, during the entry (6.501, 6.502), and its spawns
         // (6.510).
         0x1795 => sent("OP_NewZone", ROF2, Partly(&[Admission], DESCRIPTION)),
-        0x6506 => sent("OP_PlayerProfile", ROF2, Partly(&[Admission], PROFILE)),
+        0x6506 => profile(),
         0x5089 => sent("OP_ZoneEntry", ROF2, Partly(&[Admission, Zone], SPAWN)),
         0x5ae2 => sent("OP_WorldObjectsSent", ROF2, Read(&[Admission])),
         // Its spawns' movement and removal (6.514). The removal's last byte

@@ -19,6 +19,17 @@ pub const fn guild_words(npc: u8) -> (u32, u32) {
 }
 
 /// The listing a record with those words gives.
+/// What the sample profile's book holds in a slot: three spells and the rest
+/// empty, as the server writes an empty slot.
+pub fn book_word(slot: u32) -> u32 {
+    match slot {
+        0 => 200,
+        1 => 201,
+        719 => 9000,
+        _ => u32::MAX,
+    }
+}
+
 pub fn guild_listing(npc: u8) -> crate::listing::Listing {
     if npc == 0 {
         crate::listing::Listing {
@@ -165,7 +176,10 @@ pub fn profile_body(sample: &Sample) -> Body {
     body.count(20).fill(20 * 4);
     body.count(20).fill(20 * 4);
     body.count(100).fill(100 * 4);
-    body.count(720).fill(720 * 4);
+    body.count(720);
+    for slot in 0..720 {
+        body.word(book_word(slot));
+    }
     body.count(16);
     for gem in sample.gems {
         body.word(gem);

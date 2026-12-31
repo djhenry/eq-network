@@ -4,7 +4,8 @@ use super::{action, unreadable, Message, Part};
 use crate::world::WorldEvent;
 
 /// The numbers [`read`] reads, for the session's coverage table.
-pub const READS: [u16; 98] = [
+pub const READS: [u16; 99] = [
+    crate::rof2_player::PROFILE_OPCODE,
     crate::rof2_guild::GUILDS_LIST_OPCODE,
     crate::rof2_guild::MEMBER_LIST_OPCODE,
     crate::rof2_guild::MEMBER_UPDATE_OPCODE,
@@ -113,7 +114,8 @@ pub const READS: [u16; 98] = [
 /// and the weather (6.539), rolls, assists, yells and effects (6.541), and
 /// targets, charms, rewards, reuse and skill answers (6.544), and quest
 /// rewards, renames, new titles and the banker's change (6.549), and corpse
-/// money and the loot close, the surname answer and titles (6.552) are read
+/// money and the loot close, the surname answer and titles (6.552), and the spell
+/// book the player's profile holds are read
 /// yet; a body a reader refuses is unreadable, told by its opcode and length
 /// only.
 #[must_use]
@@ -125,6 +127,11 @@ pub fn read(opcode: u16, body: &[u8]) -> Vec<Message> {
         )],
         crate::rof2_player::POSITION_OPCODE => vec![crate::rof2_player::position(body)
             .map_or_else(|error| unreadable(Part::World, &error), Message::Event)],
+        crate::rof2_player::PROFILE_OPCODE => vec![crate::rof2_player::spell_book(body)
+            .map_or_else(
+                |error| unreadable(Part::Spells, &error),
+                |book| Message::Event(WorldEvent::SpellBook(book)),
+            )],
         crate::rof2_player::DESPAWN_OPCODE => vec![crate::rof2_player::despawn(body)
             .map_or_else(|error| unreadable(Part::World, &error), Message::Event)],
         _ => readers(opcode, body).unwrap_or_default(),

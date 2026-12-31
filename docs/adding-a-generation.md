@@ -94,8 +94,8 @@ With the feature on, the state is:
   run on a RoF2 `EQEmu` world showed (`tests/live_rof2.rs`, ignored; it reads the server and
   login from `EQ_LIVE_*`). The only thing that run changed was the login info's length. The
   zone's other messages the session does not read yet are counted as gaps.
-- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers sixteen
-  features: the spawn table, moving, targeting, combat, looting, casting, inventory (with its merchants), talking, camping,
+- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers seventeen
+  features: the spawn table, moving, targeting, combat, looting, casting, the spell book, inventory (with its merchants), talking, camping,
   doors, who, pets, groups, raids, guilds and posture. It copies no `EqEmu` rule except the stock combat rules, the move rule (its `RoF2` patch only
   renumbers the slots) and the two looting rules (the server's own), shared until a `RoF2`
   server is read.
@@ -149,6 +149,10 @@ With the feature on, the state is:
   early looters, delegation, Find PC, the leadership banks and the refusal of a second invitation have no `RoF2` layout in
   the patch and are neither sent nor read (a refusal is a `Request::RaidRefuse` that only Titanium encodes). All inferred
   from `EQEmu`'s source; none was tried on a live raid.
+- Spell book: the 720-slot book is read from the profile (the encoder writes the book as an array of spell numbers, an
+  empty slot as `0xffffffff`; inferred from `EQEmu`'s source) and handed over once at the entry. Memorizing, forgetting, scribing and moving
+  a spell send Titanium's `MemorizeSpell_Struct` and `SwapSpell_Struct` bodies under `RoF2`'s opcodes (0x217c, 0x0efa), since the `RoF2`
+  patch has no encoder or decoder for them. Deleting a spell is not offered, because its server rule is not answered. Not tried on a live character.
 - Guilds: the guild's own messages keep Titanium's layouts apart from three differences, all inferred from `EQEmu`'s source.
   A member-list record has three more words (one before the total, two after the zone), so a record is 12 bytes longer,
   and the list starts with the guild's number, which the encoder leaves unset. The ranks are numbered 1 leader, 3 officer,
