@@ -1,6 +1,6 @@
-//! Stock `EQEmu` played with the `RoF2` client: a placeholder nobody can log
-//! in to. Its answers are the refusing ones, not stock `EQEmu`'s, so that
-//! work on it starts by answering each.
+//! Stock `EQEmu` played with the `RoF2` client. Its answers are the refusing
+//! ones, not stock `EQEmu`'s, except for the rules a built `RoF2` feature
+//! reads, so that work on a feature starts by answering its rules.
 
 use super::{
     assumed, unused, AfterYes, AnonymityChange, AssistAnswer, BandageStock, BuffCancel, CoinSplit,
@@ -47,8 +47,14 @@ pub(super) const RULES: ServerRules = ServerRules {
     ),
     hungry_at: unused(0, PLACEHOLDER),
     coin_split: unused(CoinSplit::Silent, PLACEHOLDER),
-    loot_empty_cursor: unused(false, PLACEHOLDER),
-    loot_item_pace: unused(None, PLACEHOLDER),
+    loot_empty_cursor: assumed(
+        true,
+        "as on EQEmu: the check is the server's, not the client's (Corpse::LootCorpseItem)",
+    ),
+    loot_item_pace: assumed(
+        Some(Duration::from_millis(10)),
+        "as on EQEmu: the pace is the server's (zone/corpse.cpp m_loot_cooldown_timer)",
+    ),
     ranged_rank: unused(None, PLACEHOLDER),
     knight_reuse: unused(None, PLACEHOLDER),
     disciplines_by_name: unused(false, PLACEHOLDER),

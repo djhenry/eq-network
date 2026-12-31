@@ -154,6 +154,8 @@ pub mod rof2_inventory;
 #[cfg(feature = "rof2")]
 pub mod rof2_looks;
 #[cfg(feature = "rof2")]
+pub mod rof2_loot;
+#[cfg(feature = "rof2")]
 pub mod rof2_loot_titles;
 #[cfg(feature = "rof2")]
 pub mod rof2_news;

@@ -334,3 +334,39 @@ fn the_sixth_augment_socket_has_no_place_and_does_not_spoil_the_item() {
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].augments, [Some(4102), None, None, None, None]);
 }
+
+#[test]
+fn a_corpse_item_is_read_in_the_slot_the_server_numbered() {
+    let item = Made::new((11, 25, 0xffff), 5001, "Rat Ear").pack();
+    let (slot, item) = corpse_item(ITEM_PACKET_OPCODE, &packet(0x66, &item))
+        .expect("reads")
+        .expect("a loot item");
+    assert_eq!(slot, 25);
+    assert_eq!(item.slot, InventorySlot(25));
+    assert_eq!(item.details.id, 5001);
+}
+
+#[test]
+fn a_loot_item_outside_a_corpse_is_refused_and_other_packets_are_not_loot() {
+    for place in [
+        (11, 22, 0xffff),
+        (11, 57, 0xffff),
+        (0, 25, 0xffff),
+        (3, 25, 0xffff),
+    ] {
+        let item = Made::new(place, 5001, "Rat Ear").pack();
+        assert!(
+            corpse_item(ITEM_PACKET_OPCODE, &packet(0x66, &item)).is_err(),
+            "{place:?}"
+        );
+    }
+    let item = Made::new((11, 25, 0xffff), 5001, "Rat Ear").pack();
+    assert_eq!(
+        corpse_item(ITEM_PACKET_OPCODE, &packet(0x69, &item)).unwrap(),
+        None
+    );
+    assert_eq!(
+        corpse_item(MOVE_ITEM_OPCODE, &packet(0x66, &item)).unwrap(),
+        None
+    );
+}

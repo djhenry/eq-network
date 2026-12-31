@@ -4,7 +4,7 @@ use super::{action, unreadable, Message, Part};
 use crate::world::WorldEvent;
 
 /// The numbers [`read`] reads, for the session's coverage table.
-pub const READS: [u16; 73] = [
+pub const READS: [u16; 75] = [
     crate::rof2_inventory::MOVE_ITEM_OPCODE,
     crate::rof2_inventory::DELETE_ITEM_OPCODE,
     crate::rof2_inventory::DELETE_CHARGE_OPCODE,
@@ -73,6 +73,8 @@ pub const READS: [u16; 73] = [
     crate::rof2_notices::RENAME_OPCODE,
     crate::rof2_notices::NEW_TITLES_OPCODE,
     crate::rof2_notices::BANKER_CHANGE_OPCODE,
+    crate::rof2_loot::REQUEST_OPCODE,
+    crate::rof2_loot::ITEM_OPCODE,
     crate::rof2_loot_titles::MONEY_OPCODE,
     crate::rof2_loot_titles::LOOT_COMPLETE_OPCODE,
     crate::rof2_loot_titles::SURNAME_OPCODE,
@@ -124,6 +126,7 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
         )
     };
     inventory(opcode, body)
+        .or_else(|| loot(opcode, body))
         .or_else(|| events(crate::rof2_news::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_looks::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_buffs::read(opcode, body), Part::World))
@@ -136,6 +139,15 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
         .or_else(|| one(crate::rof2_loot_titles::read(opcode, body), Part::World))
         .or_else(|| spell(crate::rof2_spellbook::read(opcode, body)))
         .or_else(|| casting(opcode, body).map(|message| vec![message]))
+}
+
+/// What a corpse's loot message says, in Titanium's event.
+fn loot(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
+    match crate::rof2_loot::read(opcode, body) {
+        Ok(Some(update)) => Some(vec![Message::Event(WorldEvent::Loot(update))]),
+        Ok(None) => None,
+        Err(error) => Some(vec![unreadable(Part::World, &error)]),
+    }
 }
 
 /// What an inventory packet says, and a gap for the items the one

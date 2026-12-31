@@ -1377,13 +1377,52 @@ pub(crate) fn titanium_stance(spawn_id: u16, appearance: u32) -> Result<EncodedC
     })
 }
 
+/// `RoF2`'s corpse requests, in its layouts; its merchant requests are not
+/// built.
+#[cfg(feature = "rof2")]
+fn encode_rof2_trade(command: &GameCommand) -> Result<EncodedCommand> {
+    use crate::rof2_loot as loot;
+    let (opcode, body) = match command {
+        GameCommand::Looting(Stamped {
+            command: LootCommand::Open { corpse_id, .. },
+            ..
+        }) => (loot::REQUEST_OPCODE, loot::request(*corpse_id)?.to_vec()),
+        GameCommand::Looting(Stamped {
+            command:
+                LootCommand::Take {
+                    corpse_id,
+                    own_id,
+                    place,
+                    auto,
+                    ..
+                },
+            ..
+        }) => (
+            loot::ITEM_OPCODE,
+            loot::item_request(*corpse_id, *own_id, *place, *auto)?.to_vec(),
+        ),
+        GameCommand::Looting(Stamped {
+            command: LootCommand::End { corpse_id, .. },
+            ..
+        }) => (loot::END_OPCODE, loot::end(*corpse_id)?.to_vec()),
+        _ => anyhow::bail!("not built for RoF2 yet"),
+    };
+    Ok(EncodedCommand { opcode, body })
+}
+
+/// Without the feature, the wire keeps its refusal.
+#[cfg(not(feature = "rof2"))]
+fn encode_rof2_trade(_command: &GameCommand) -> Result<EncodedCommand> {
+    anyhow::bail!("not built for RoF2 yet")
+}
+
 /// Corpse and merchant requests in Titanium's layouts, and merchant
 /// requests in `EQMac`'s.
 fn encode_trade(dialect: GameDialect, command: &GameCommand) -> Result<EncodedCommand> {
     match dialect {
         GameDialect::Titanium => {}
         GameDialect::EqMac => return encode_eqmac_trade(command),
-        GameDialect::Rof2 => anyhow::bail!("not built for RoF2 yet"),
+        GameDialect::Rof2 => return encode_rof2_trade(command),
     }
     let (opcode, body) = match command {
         GameCommand::Looting(Stamped {

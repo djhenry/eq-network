@@ -215,6 +215,38 @@ fn item_packet(body: &[u8]) -> Result<Option<Items>> {
     placed.finish(InventoryUpdate::Set).map(Some)
 }
 
+/// The slot type `RoF2` gives a corpse's items (`typeCorpse`,
+/// `common/patches/rof2_limits.h`; inferred).
+const CORPSE_TYPE: i16 = 11;
+/// A corpse's first and last main slot on the `RoF2` wire, which the server's
+/// own numbers pass through unchanged (`ServerToRoF2CorpseMainSlot`; inferred).
+pub const CORPSE_SLOTS: std::ops::RangeInclusive<u16> = 23..=56;
+
+/// `OP_ItemPacket` of kind `ItemPacketLoot`: one item on a corpse, with the
+/// slot it sits in there. None for another opcode or kind. What the item
+/// holds is not read: a loot window lists each place on its own.
+///
+/// # Errors
+/// Rejects a truncated item, or one that does not sit in a corpse's slots.
+pub fn corpse_item(opcode: u16, body: &[u8]) -> Result<Option<(u16, InventoryItem)>> {
+    if opcode != ITEM_PACKET_OPCODE || word(body, 0)? != 0x66 {
+        return Ok(None);
+    }
+    ensure!(body.len() <= MAX_BYTES, "inventory packet too large");
+    let record = Walk::new(body, 4).item(0)?;
+    let (kind, slot, _) = record.place;
+    let slot = u16::try_from(slot)
+        .ok()
+        .filter(|slot| CORPSE_SLOTS.contains(slot));
+    let (CORPSE_TYPE, Some(slot)) = (kind, slot) else {
+        bail!("loot item is not in a corpse slot");
+    };
+    let mut item = record.item;
+    item.slot = InventorySlot(i32::from(slot));
+    item.augments = record.augments;
+    Ok(Some((slot, item)))
+}
+
 /// The items read so far, in their places.
 #[derive(Default)]
 struct Placed {

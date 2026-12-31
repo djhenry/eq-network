@@ -65,8 +65,8 @@ const SPAWN: &[Part] = &[
 const POSITION: &[Part] = &[Part("the delta heading and the vehicle id", Planned(Rof2))];
 
 /// What the zone decoder leaves unread of an item packet: the kinds that
-/// are not the player's own places, and an item's evolving data, books and
-/// the sixth augment socket.
+/// are neither the player's own places nor a corpse's loot, and an item's
+/// evolving data, books and the sixth augment socket.
 const ITEM_PACKET: &[Part] = &[Part(
     "the other kinds of item packet, the sixth augment socket and a book's text",
     Planned(Rof2),
@@ -135,6 +135,10 @@ fn items(opcode: u16) -> Option<ServerMessage> {
         0x01b8 => sent("OP_DeleteCharge", ROF2, Read(&[Zone])),
         0x5ca6 => sent("OP_CharInventory", ROF2, Read(&[Zone])),
         0x368e => sent("OP_ItemPacket", ROF2, Partly(&[Zone], ITEM_PACKET)),
+        // A corpse's loot: the server's echo of the request and of an item
+        // request (the corpse's items come in the item packet above).
+        0x0adf => sent("OP_LootRequest", ROF2, Read(&[Zone])),
+        0x4dc9 => sent("OP_LootItem", ROF2, Read(&[Zone])),
         _ => return None,
     })
 }

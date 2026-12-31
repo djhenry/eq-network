@@ -497,12 +497,13 @@ const IDLE: Duration = Duration::from_millis(1500);
 const ENTRY: [u16; 5] = [0x5089, 0x35fa, 0x345d, 0x0971, 0x7dfc];
 
 /// What an admitted `RoF2` player is offered: what is built.
-const OFFERED: [Capability; 10] = [
+const OFFERED: [Capability; 11] = [
     Capability::Casting,
     Capability::Inventory,
     Capability::Moving,
     Capability::Targeting,
     Capability::Combat,
+    Capability::Looting,
     Capability::Talking,
     Capability::Camping,
     Capability::Doors,
@@ -829,8 +830,8 @@ fn an_admitted_rof2_session_hands_the_host_its_news_and_combat_and_dies_in_place
             "resources",
             "death",
             // The inventory feature tells the host the purse again as each
-            // coin message settles it.
-            "coins",
+            // coin message settles it; the corpse money no corpse asked for
+            // is dropped by the loot feature and settles nothing.
             "coins",
             "coins",
             "coins",
@@ -1317,8 +1318,10 @@ fn an_admitted_rof2_session_hands_the_host_its_loot_titles_and_surname() {
             _ => None,
         })
         .collect();
-    // The Loot All marker gives no event.
-    assert_eq!(read, ["money", "close", "surname", "titles", "title"]);
+    // The corpse money and the close came with no corpse open, so the loot
+    // feature drops them as it does for any generation; the Loot All marker
+    // gives no event.
+    assert_eq!(read, ["surname", "titles", "title"]);
     for opcode in ["0x55c4", "0x0423", "0x2d08", "0x4c21"] {
         assert!(
             !diagnostics.iter().any(|line| line.contains(opcode)),

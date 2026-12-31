@@ -2390,6 +2390,13 @@ impl ServerType for EqEmuRof2 {
         offer(Box::new(Stances))
     }
 
+    /// Opening a corpse, taking an item from it and closing it send the
+    /// `RoF2` loot requests, and its items are read from the item packets
+    /// (inferred), under `EQEmu`'s looting rules.
+    fn looting(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::looting(self.rules()))
+    }
+
     /// The items the player holds are read from the `RoF2` item packets, and
     /// a move goes out on `OP_MoveItem` under `EQEmu`'s placement rules
     /// (inferred). Coins, merchants, meals, splitting, poison and the
