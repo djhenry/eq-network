@@ -151,7 +151,7 @@ With the feature on, the state is:
   from `EQEmu`'s source; none was tried on a live raid.
 - Requests in Titanium's body: `rof2_same_body.rs` holds a table of Titanium's opcode and `RoF2`'s number for each message the `RoF2` patch has no
   `DECODE` for (jump, safe fall, assist, surname, the title list, yelling for help, the appearance changes, looking for a group, tracking, `/random`,
-  corpse drag, drop and summon, consent and its denial, depart, rewind, and the abilities). The request is built by Titanium's encoder and sent under
+  corpse drag, drop and summon, consent and its denial, depart, rewind, the trade request, answer, accept and cancel, and the abilities). The request is built by Titanium's encoder and sent under
   `RoF2`'s opcode. A message the patch decodes (animation, emote, reading a book, a poison, a consumed item) or leaves unnumbered stays refused until
   its `RoF2` layout is read. Inferred from `EQEmu`'s source; none of it was tried on a live `RoF2` character.
 - Spell book: the 720-slot book is read from the profile (the encoder writes the book as an array of spell numbers, an

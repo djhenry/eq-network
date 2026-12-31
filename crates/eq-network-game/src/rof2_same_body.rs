@@ -11,7 +11,7 @@ use crate::request::{self, Request, Sender};
 use anyhow::{anyhow, Result};
 
 /// Titanium's opcode and `RoF2`'s, for each message that has one body.
-const SAME_BODY: [(u16, u16, &str); 31] = [
+const SAME_BODY: [(u16, u16, &str); 37] = [
     (0x0797, 0x31f4, "OP_Jump"),
     (0x3b21, 0x2219, "OP_SafeFallSuccess"),
     (0x7709, 0x4478, "OP_Assist"),
@@ -43,6 +43,12 @@ const SAME_BODY: [(u16, u16, &str); 31] = [
     (0x5666, 0x02af, "OP_SenseTraps"),
     (0x1241, 0x78bf, "OP_DisarmTraps"),
     (0x0b36, 0x1e2a, "OP_Fishing"),
+    (0x372f, 0x77b5, "OP_TradeRequest"),
+    (0x4048, 0x14bf, "OP_TradeRequestAck"),
+    (0x0065, 0x69e2, "OP_TradeAcceptClick"),
+    (0x2dc1, 0x354c, "OP_CancelTrade"),
+    (0x6014, 0x3993, "OP_FinishTrade"),
+    (0x6839, 0x5505, "OP_TradeBusy"),
 ];
 
 /// `RoF2`'s opcode for the message Titanium sends under this one, if its body

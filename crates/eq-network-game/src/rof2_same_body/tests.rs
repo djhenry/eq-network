@@ -48,6 +48,17 @@ fn each_request_goes_out_in_titaniums_body_under_rof2s_opcode() {
         ),
         (Request::Depart, 0x7280, 4),
         (Request::Rewind, 0x1745, 0),
+        (Request::Trade(9), 0x77b5, 8),
+        (
+            Request::AnswerTrade {
+                asker: 9,
+                refusal: None,
+            },
+            0x14bf,
+            8,
+        ),
+        (Request::AcceptTrade { with: 9 }, 0x69e2, 8),
+        (Request::CancelTrade { with: 9 }, 0x354c, 8),
         (
             Request::Ability {
                 ability: Ability::FeignDeath,
