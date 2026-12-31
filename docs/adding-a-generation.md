@@ -94,9 +94,9 @@ With the feature on, the state is:
   run on a RoF2 `EQEmu` world showed (`tests/live_rof2.rs`, ignored; it reads the server and
   login from `EQ_LIVE_*`). The only thing that run changed was the login info's length. The
   zone's other messages the session does not read yet are counted as gaps.
-- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers twelve
+- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers sixteen
   features: the spawn table, moving, targeting, combat, looting, casting, inventory (with its merchants), talking, camping,
-  doors, who and posture. It copies no `EqEmu` rule except the stock combat rules, the move rule (its `RoF2` patch only
+  doors, who, pets, groups, raids, guilds and posture. It copies no `EqEmu` rule except the stock combat rules, the move rule (its `RoF2` patch only
   renumbers the slots) and the two looting rules (the server's own), shared until a `RoF2`
   server is read.
 - Sent so far (`rof2_requests.rs`, `chat/rof2.rs`): camp, logout, sit and stand, say, shout,
@@ -149,6 +149,14 @@ With the feature on, the state is:
   early looters, delegation, Find PC, the leadership banks and the refusal of a second invitation have no `RoF2` layout in
   the patch and are neither sent nor read (a refusal is a `Request::RaidRefuse` that only Titanium encodes). All inferred
   from `EQEmu`'s source; none was tried on a live raid.
+- Guilds: the guild's own messages keep Titanium's layouts apart from three differences, all inferred from `EQEmu`'s source.
+  A member-list record has three more words (one before the total, two after the zone), so a record is 12 bytes longer,
+  and the list starts with the guild's number, which the encoder leaves unset. The ranks are numbered 1 leader, 3 officer,
+  5 member (`common/guilds.h`) where Titanium has 2, 1 and 0, so `rof2_guild` maps them in both directions and reads a
+  player's guild and rank from the spawn's two words. The requests that the patch gives no decoder keep the sizes the
+  handlers demand: an invitation and its answer are 136 bytes (the answer's word is the rank, or 9 and over to decline),
+  a removal 140, a demotion 132 (its word is the rank to set), a public note 388, the message of the day 648. War and peace
+  are not sent: `EQEmu` only logs them and the patch gives them no layout. None was tried on a live guild.
 - Every other packet layout refuses it ("not built for RoF2 yet"). Program rules without a read are
   `None`, or Titanium's value on an arm of its own commented `inferred for RoF2 (6.489)`.
   Recording checklist item 6.489 is the list of those reads: grep the token. A read replaces one

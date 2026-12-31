@@ -154,6 +154,20 @@ fn items(opcode: u16) -> Option<ServerMessage> {
         0x74da => sent("OP_GroupDisbandOther", ROF2, Read(&[Zone])),
         // The raid's invitations, roster, lock, leader and notes.
         0x3973 => sent("OP_RaidUpdate", ROF2, Read(&[Zone])),
+        // The guild's list, its roster and each change to it, and an
+        // invitation to join.
+        0x507a => sent("OP_GuildsList", ROF2, Read(&[Zone])),
+        0x12a6 => sent("OP_GuildMemberList", ROF2, Read(&[Zone])),
+        0x69b9 => sent("OP_GuildMemberUpdate", ROF2, Read(&[Zone])),
+        0x2925 => sent("OP_GuildMemberAdd", ROF2, Read(&[Zone])),
+        0x3141 => sent("OP_GuildMemberDelete", ROF2, Read(&[Zone])),
+        0x1bd3 => sent("OP_GuildMemberLevel", ROF2, Read(&[Zone])),
+        0x01f9 => sent("OP_GuildMemberPublicNote", ROF2, Read(&[Zone])),
+        0x3b26 => sent("OP_GuildMemberRename", ROF2, Read(&[Zone])),
+        0x0b9c => sent("OP_SetGuildRank", ROF2, Read(&[Zone])),
+        0x61db => sent("OP_GuildRenameGuild", ROF2, Read(&[Zone])),
+        0x6dab => sent("OP_GuildDeleteGuild", ROF2, Read(&[Zone])),
+        0x7099 => sent("OP_GuildInvite", ROF2, Read(&[Zone])),
         _ => return None,
     })
 }

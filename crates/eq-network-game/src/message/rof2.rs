@@ -4,7 +4,19 @@ use super::{action, unreadable, Message, Part};
 use crate::world::WorldEvent;
 
 /// The numbers [`read`] reads, for the session's coverage table.
-pub const READS: [u16; 86] = [
+pub const READS: [u16; 98] = [
+    crate::rof2_guild::GUILDS_LIST_OPCODE,
+    crate::rof2_guild::MEMBER_LIST_OPCODE,
+    crate::rof2_guild::MEMBER_UPDATE_OPCODE,
+    crate::rof2_guild::MEMBER_ADD_OPCODE,
+    crate::rof2_guild::MEMBER_DELETE_OPCODE,
+    crate::rof2_guild::MEMBER_LEVEL_OPCODE,
+    crate::rof2_guild::MEMBER_NOTE_OPCODE,
+    crate::rof2_guild::MEMBER_RENAME_OPCODE,
+    crate::rof2_guild::MEMBER_RANK_OPCODE,
+    crate::rof2_guild::RENAME_OPCODE,
+    crate::rof2_guild::DISBAND_OPCODE,
+    crate::rof2_guild::INVITE_OPCODE,
     crate::rof2_raid::UPDATE_OPCODE,
     crate::rof2_group::INVITE_OPCODE,
     crate::rof2_group::JOINED_OPCODE,
@@ -141,6 +153,7 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
         .or_else(|| merchant(opcode, body))
         .or_else(|| group(opcode, body))
         .or_else(|| raid(opcode, body))
+        .or_else(|| guild(opcode, body))
         .or_else(|| events(crate::rof2_news::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_looks::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_buffs::read(opcode, body), Part::World))
@@ -169,6 +182,22 @@ fn loot(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
 fn group(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
     match crate::rof2_group::read(opcode, body) {
         Ok(Some(update)) => Some(vec![Message::Event(WorldEvent::Group(update))]),
+        Ok(None) => None,
+        Err(error) => Some(vec![unreadable(Part::World, &error)]),
+    }
+}
+
+/// What a guild packet says: the guilds' names, the roster, who joined,
+/// left or changed, and an invitation.
+fn guild(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
+    if opcode == crate::rof2_guild::GUILDS_LIST_OPCODE {
+        return Some(vec![match crate::rof2_guild::names(body) {
+            Ok(names) => Message::Event(WorldEvent::GuildNames(names)),
+            Err(error) => unreadable(Part::World, &error),
+        }]);
+    }
+    match crate::rof2_guild::read(opcode, body) {
+        Ok(Some(update)) => Some(vec![Message::Event(WorldEvent::Guild(update))]),
         Ok(None) => None,
         Err(error) => Some(vec![unreadable(Part::World, &error)]),
     }

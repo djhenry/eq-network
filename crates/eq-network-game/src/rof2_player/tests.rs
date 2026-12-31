@@ -1,5 +1,5 @@
 //! The readers against bodies built from the field list by [`super::samples`].
-use super::samples::{profile_body, set_length, spawn_body, Sample};
+use super::samples::{guild_listing, profile_body, set_length, spawn_body, Sample};
 use super::*;
 
 fn sample_player(sample: &Sample) -> Result<PlayerState> {
@@ -82,7 +82,7 @@ fn rof2s_player_reads_every_field_from_the_place_it_is_named_for() {
     assert_eq!(player.name_parts.suffix, "the Bold");
     assert_eq!(player.titanium_environment, None);
     assert_eq!(player.appearance, crate::appearance::Appearance::default());
-    assert_eq!(player.listing, crate::listing::Listing::default());
+    assert_eq!(player.listing, guild_listing(sample.npc));
     // A heading saved on a 256-unit revolution reads on the 512 scale.
     let profile = profile_body(&sample).bytes;
     let half = player_heading(&profile, &spawn_body(&sample), 256.0);
@@ -333,11 +333,7 @@ fn every_branch_is_as_long_as_eqemu_sizes_it_and_reads_back() {
             crate::appearance::Appearance::default(),
             "{branch}"
         );
-        assert_eq!(
-            spawn.listing,
-            crate::listing::Listing::default(),
-            "{branch}"
-        );
+        assert_eq!(spawn.listing, guild_listing(record.npc), "{branch}");
         assert_eq!(
             spawn.position,
             Position {

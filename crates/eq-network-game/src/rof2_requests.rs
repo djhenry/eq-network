@@ -144,6 +144,15 @@ pub fn cast(gem: u8, spell_id: u32, target_id: u16) -> Result<EncodedCommand> {
     })
 }
 
+/// The rank an invitation offers: an officer's, or a plain member's.
+const fn offered_rank(officer: bool) -> crate::listing::GuildRank {
+    if officer {
+        crate::listing::GuildRank::Officer
+    } else {
+        crate::listing::GuildRank::Member
+    }
+}
+
 /// The packet for one request, or a refusal naming the request.
 ///
 /// # Errors
@@ -190,6 +199,30 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
         Request::MoveCoins(transfer) => transfer.encode_rof2(),
         Request::InviteToGroup { name, .. } => crate::rof2_group::invite(name, sender.name),
         Request::FollowGroup(inviter) => crate::rof2_group::follow(inviter, sender.name),
+        Request::GuildMotd(guild_id) => crate::rof2_guild::get_motd(*guild_id, sender.name),
+        Request::AnswerGuildInvite {
+            inviter,
+            guild_id,
+            rank,
+            answer,
+        } => crate::rof2_guild::answer_invite(inviter, sender.name, *guild_id, *rank, *answer),
+        Request::GuildInvite {
+            name,
+            guild_id,
+            officer,
+        } => crate::rof2_guild::invite(name, sender.name, *guild_id, offered_rank(*officer)),
+        Request::GuildRemove { name, guild_id } => {
+            crate::rof2_guild::remove(name, sender.name, *guild_id)
+        }
+        Request::SetGuildMotd(motd) => crate::rof2_guild::set_motd(sender.name, motd),
+        Request::GuildMakeLeader(member) => crate::rof2_guild::make_leader(sender.name, member),
+        Request::GuildPublicNote {
+            guild_id,
+            name,
+            note,
+        } => crate::rof2_guild::public_note(*guild_id, sender.name, name, note),
+        Request::GuildDemote(member) => crate::rof2_guild::demote(sender.name, member),
+        Request::GuildDelete { guild_id } => crate::rof2_guild::delete(*guild_id, sender.name),
         Request::RaidInvite(name) => {
             crate::raid::invite(name, sender.name).map(crate::rof2_raid::widen)
         }

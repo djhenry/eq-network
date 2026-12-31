@@ -497,7 +497,7 @@ const IDLE: Duration = Duration::from_millis(1500);
 const ENTRY: [u16; 5] = [0x5089, 0x35fa, 0x345d, 0x0971, 0x7dfc];
 
 /// What an admitted `RoF2` player is offered: what is built.
-const OFFERED: [Capability; 15] = [
+const OFFERED: [Capability; 17] = [
     Capability::Casting,
     Capability::Inventory,
     Capability::Trading,
@@ -513,6 +513,8 @@ const OFFERED: [Capability; 15] = [
     Capability::Grouping,
     Capability::Raiding,
     Capability::Posture,
+    Capability::GuildRoster,
+    Capability::GuildManagement,
 ];
 
 /// The commands the controls test gives once the session is admitted.

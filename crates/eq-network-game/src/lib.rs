@@ -152,6 +152,8 @@ pub mod rof2_casting;
 #[cfg(feature = "rof2")]
 pub mod rof2_group;
 #[cfg(feature = "rof2")]
+pub mod rof2_guild;
+#[cfg(feature = "rof2")]
 pub mod rof2_inventory;
 #[cfg(feature = "rof2")]
 pub mod rof2_looks;

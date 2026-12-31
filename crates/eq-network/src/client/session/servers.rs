@@ -2415,6 +2415,15 @@ impl ServerType for EqEmuRof2 {
         offer(shared::raids())
     }
 
+    /// The guild requests `EQEmu`'s `zone/client_packet.cpp` handlers take,
+    /// and the roster, notes, ranks and invitations read from the guild's own
+    /// messages (inferred from `EQEmu`'s source). The server checks who may do
+    /// what. War and peace are not sent: `EQEmu` only logs them, and the
+    /// `RoF2` patch gives them no layout.
+    fn guilds(&self, setup: &Setup<'_>) -> Provided {
+        offer(Box::new(Guilds::new(setup.guild_roster.clone())))
+    }
+
     /// Opening a corpse, taking an item from it and closing it send the
     /// `RoF2` loot requests, and its items are read from the item packets
     /// (inferred), under `EQEmu`'s looting rules.
