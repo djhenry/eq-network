@@ -3,11 +3,14 @@
 //! work on it starts by answering each.
 
 use super::{
-    unused, AfterYes, AnonymityChange, AssistAnswer, BandageStock, BuffCancel, CoinSplit,
+    assumed, unused, AfterYes, AnonymityChange, AssistAnswer, BandageStock, BuffCancel, CoinSplit,
     CombineClear, CorpseConsent, EmoteText, GemPress, GroupRequests, PeerClose, PetOrders,
     Questions, RollEnds, Server, ServerRules, SkillTraining, StationItems, Worlds,
 };
-use crate::{inventory::ItemRules, spell_tables::ProviderPolicy};
+use crate::{
+    inventory::{ItemRules, MoveRules},
+    spell_tables::ProviderPolicy,
+};
 use std::time::Duration;
 
 /// Why nothing here is answered.
@@ -38,7 +41,10 @@ pub(super) const RULES: ServerRules = ServerRules {
     considers_by_level: unused(false, PLACEHOLDER),
     chat_link_growth: unused(None, PLACEHOLDER),
     eqmac_item_records: unused(ItemRules::Takp, PLACEHOLDER),
-    inventory_moves: unused(None, PLACEHOLDER),
+    inventory_moves: assumed(
+        Some(MoveRules::EqEmu),
+        "as on EQEmu; its RoF2 patch only renumbers the slots (Client::SwapItem)",
+    ),
     hungry_at: unused(0, PLACEHOLDER),
     coin_split: unused(CoinSplit::Silent, PLACEHOLDER),
     loot_empty_cursor: unused(false, PLACEHOLDER),

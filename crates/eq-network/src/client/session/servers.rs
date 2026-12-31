@@ -1836,6 +1836,7 @@ impl ServerType for Quarm {
             Quotes::of(self.dialect()),
             Allowances {
                 items: true,
+                poisoning: true,
                 ground_drop: false,
                 coins: true,
                 merchants: true,
@@ -2359,7 +2360,7 @@ impl ServerType for EqEmuRof2 {
     }
 
     /// A door's table is read and a click goes out on `OP_ClickDoor`; the
-    /// cursor item is not read for `RoF2` yet, so no click carries one.
+    /// cursor item is read from the `RoF2` item packets, as on Titanium.
     fn doors(&self, _setup: &Setup<'_>) -> Provided {
         offer(shared::doors(self.dialect()))
     }
@@ -2387,6 +2388,29 @@ impl ServerType for EqEmuRof2 {
     /// the posture rules are the generation's own rows.
     fn posture(&self, _setup: &Setup<'_>) -> Provided {
         offer(Box::new(Stances))
+    }
+
+    /// The items the player holds are read from the `RoF2` item packets, and
+    /// a move goes out on `OP_MoveItem` under `EQEmu`'s placement rules
+    /// (inferred). Coins, merchants, meals, splitting, poison and the
+    /// cursor's drop are not offered until their `RoF2` packets are built.
+    fn inventory(&self, setup: &Setup<'_>) -> Provided {
+        shared::inventory_under(
+            self.rules(),
+            Quotes::of(self.dialect()),
+            Allowances {
+                items: true,
+                poisoning: false,
+                ground_drop: false,
+                coins: false,
+                merchants: false,
+                meals: false,
+                splitting: false,
+                banker_change: false,
+                destroying_coins: false,
+            },
+            setup,
+        )
     }
 }
 

@@ -4,7 +4,12 @@ use super::{action, unreadable, Message, Part};
 use crate::world::WorldEvent;
 
 /// The numbers [`read`] reads, for the session's coverage table.
-pub const READS: [u16; 68] = [
+pub const READS: [u16; 73] = [
+    crate::rof2_inventory::MOVE_ITEM_OPCODE,
+    crate::rof2_inventory::DELETE_ITEM_OPCODE,
+    crate::rof2_inventory::DELETE_CHARGE_OPCODE,
+    crate::rof2_inventory::CHAR_INVENTORY_OPCODE,
+    crate::rof2_inventory::ITEM_PACKET_OPCODE,
     crate::rof2_player::SPAWN_OPCODE,
     crate::rof2_player::POSITION_OPCODE,
     crate::rof2_player::DESPAWN_OPCODE,
@@ -118,7 +123,8 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
             Part::Spells,
         )
     };
-    events(crate::rof2_news::read(opcode, body), Part::World)
+    inventory(opcode, body)
+        .or_else(|| events(crate::rof2_news::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_looks::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_buffs::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_pools::read(opcode, body), Part::World))
@@ -130,6 +136,33 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
         .or_else(|| one(crate::rof2_loot_titles::read(opcode, body), Part::World))
         .or_else(|| spell(crate::rof2_spellbook::read(opcode, body)))
         .or_else(|| casting(opcode, body).map(|message| vec![message]))
+}
+
+/// What an inventory packet says, and a gap for the items the one
+/// vocabulary has no place for. None for another opcode, or an item packet
+/// that is not the player's own.
+fn inventory(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
+    match crate::rof2_inventory::mutation(opcode, body) {
+        Ok(Some(update)) => return Some(vec![Message::Event(WorldEvent::Inventory(update))]),
+        Ok(None) => {}
+        Err(error) => return Some(vec![unreadable(Part::Inventory, &error)]),
+    }
+    match crate::rof2_inventory::read(opcode, body) {
+        Ok(None) => None,
+        Ok(Some(items)) => {
+            let mut messages = Vec::new();
+            messages.extend(super::unreadable_items(&items.update));
+            if items.skipped > 0 {
+                messages.push(unreadable(
+                    Part::Inventory,
+                    &anyhow::anyhow!("{} items have no inventory address", items.skipped),
+                ));
+            }
+            messages.push(Message::Event(WorldEvent::Inventory(items.update)));
+            Some(messages)
+        }
+        Err(error) => Some(vec![unreadable(Part::Inventory, &error)]),
+    }
 }
 
 /// What one of `RoF2`'s casting messages says, with Titanium's parts: a

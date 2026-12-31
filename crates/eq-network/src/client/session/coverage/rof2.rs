@@ -64,6 +64,14 @@ const SPAWN: &[Part] = &[
 /// What the zone decoder leaves unread of a position update (6.514).
 const POSITION: &[Part] = &[Part("the delta heading and the vehicle id", Planned(Rof2))];
 
+/// What the zone decoder leaves unread of an item packet: the kinds that
+/// are not the player's own places, and an item's evolving data, books and
+/// the sixth augment socket.
+const ITEM_PACKET: &[Part] = &[Part(
+    "the other kinds of item packet, the sixth augment socket and a book's text",
+    Planned(Rof2),
+)];
+
 /// What the zone decoder leaves unread of a mana change (6.519).
 const MANA_CHANGE: &[Part] = &[Part(
     "the slot, which Titanium's encoder drops",
@@ -113,6 +121,26 @@ const WEATHER: &[Part] = &[Part(
 /// What the session does with a message stock `EQEmu` sends the `RoF2`
 /// client; nothing for one no stage reads yet.
 pub(in crate::client) fn rof2(opcode: u16) -> Option<ServerMessage> {
+    items(opcode).or_else(|| rest(opcode))
+}
+
+/// The player's items.
+fn items(opcode: u16) -> Option<ServerMessage> {
+    Some(match opcode {
+        // The player's items, from the layout `EQEmu`'s `SerializeItem`
+        // writes. A place the one vocabulary has no address for is told in
+        // the gap log, not guessed.
+        0x32ee => sent("OP_MoveItem", ROF2, Read(&[Zone])),
+        0x18ad => sent("OP_DeleteItem", ROF2, Read(&[Zone])),
+        0x01b8 => sent("OP_DeleteCharge", ROF2, Read(&[Zone])),
+        0x5ca6 => sent("OP_CharInventory", ROF2, Read(&[Zone])),
+        0x368e => sent("OP_ItemPacket", ROF2, Partly(&[Zone], ITEM_PACKET)),
+        _ => return None,
+    })
+}
+
+/// Every other message stock `EQEmu` sends the `RoF2` client.
+fn rest(opcode: u16) -> Option<ServerMessage> {
     Some(match opcode {
         // The login server's, for SoD and later clients (6.497).
         0x0017 => sent("OP_ChatMessage", ROF2, Read(&[Login])),

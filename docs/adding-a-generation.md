@@ -94,17 +94,16 @@ With the feature on, the state is:
   run on a RoF2 `EQEmu` world showed (`tests/live_rof2.rs`, ignored; it reads the server and
   login from `EQ_LIVE_*`). The only thing that run changed was the login info's length. The
   zone's other messages the session does not read yet are counted as gaps.
-- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers ten
-  features: the spawn table, moving, targeting, combat, casting, talking, camping, doors, who and
-  posture. It
-  copies no `EqEmu` rule except the stock combat rules, shared until a `RoF2` server is read.
+- The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers eleven
+  features: the spawn table, moving, targeting, combat, casting, inventory, talking, camping,
+  doors, who and posture. It copies no `EqEmu` rule except the stock combat rules and the move
+  rule (its `RoF2` patch only renumbers the slots), shared until a `RoF2` server is read.
 - Sent so far (`rof2_requests.rs`, `chat/rof2.rs`): camp, logout, sit and stand, say, shout,
   tell and the other chat channels, the player's own position on `OP_ClientUpdate`, a target
   (`OP_TargetMouse`), a consider (`OP_Consider`, exactly 20 bytes) and auto-attack
   (`OP_AutoAttack`) and a memorized gem's cast (`OP_CastSpell`, 44 bytes), all inferred from
   `EQEmu`'s source. A door click goes out on `OP_ClickDoor` (0x3a8f, the same 16 bytes as
-  Titanium's, inferred) and carries no cursor item, as no `RoF2` inventory is read yet; it was not
-  tried live. `/who all` goes out on `OP_WhoAllRequest` (156 bytes, 64 more than
+  Titanium's, inferred) and carries the cursor item; it was not tried live. `/who all` goes out on `OP_WhoAllRequest` (156 bytes, 64 more than
   Titanium's, with a closing scope word) and its answer (`OP_WhoAllResponse`, `rof2_who`) reads
   through Titanium's player reader with the one extra word `RoF2` writes after each line's
   string number; a live run on a `RoF2` `EQEmu` world answered with the one player online,
@@ -115,6 +114,14 @@ With the feature on, the state is:
   there; the reply to a consider was not identified among the messages the session does not
   read yet, and auto-attack and casting were not tried (the test character is a warrior
   with no spells).
+- Inventory (`rof2_inventory.rs`, inferred from `EQEmu`'s `SerializeItem` and the `RoF2` slot
+  structs): `OP_CharInventory` and the item packets for the character, the cursor and a world
+  container are read, and a move goes out on `OP_MoveItem` (28 bytes). `InventorySlot` stays the one
+  public type: `from_rof2` and `to_rof2` translate to and from the `RoF2` numbers (cursor 33, ammo
+  22, bag contents behind each bag), as `from_eqmac` does for `EQMac`. A place the vocabulary has
+  no address for (the power source, general slots 9 and 10, the sixth augment socket) is counted in
+  the gap log, not guessed. A live run on a `RoF2` `EQEmu` world loaded the test character's seven
+  items with no gap; a move was not tried live. Poison, merchants, loot and trading are not built.
 - Every other packet layout refuses it ("not built for RoF2 yet"). Program rules without a read are
   `None`, or Titanium's value on an arm of its own commented `inferred for RoF2 (6.489)`.
   Recording checklist item 6.489 is the list of those reads: grep the token. A read replaces one

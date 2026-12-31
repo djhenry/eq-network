@@ -150,6 +150,8 @@ pub mod rof2_buffs;
 #[cfg(feature = "rof2")]
 pub mod rof2_casting;
 #[cfg(feature = "rof2")]
+pub mod rof2_inventory;
+#[cfg(feature = "rof2")]
 pub mod rof2_looks;
 #[cfg(feature = "rof2")]
 pub mod rof2_loot_titles;

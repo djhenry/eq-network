@@ -184,6 +184,9 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
                 ..crate::doors::titanium_click(*door_id, spawn, *held)
             })
         }
+        Request::MoveItem { from, to, quantity } => {
+            crate::rof2_inventory::move_item(*from, *to, *quantity)
+        }
         // Each command family has its own `RoF2` arm in the encoder, and
         // refuses by name where it has none.
         Request::Command(command) => {

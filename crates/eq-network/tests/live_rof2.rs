@@ -290,6 +290,7 @@ fn a_rof2_session_enters_a_zone() {
                 target_first(spawns, own, *entry.lock().unwrap(), &choose)?;
             }
             ClientEvent::World(WorldEvent::WhoList(list)) => print_who(list),
+            ClientEvent::World(WorldEvent::Inventory(update)) => print_inventory(update),
             ClientEvent::World(WorldEvent::TargetAnswer(answer)) => {
                 println!("target answer {:?}", answer.event);
             }
@@ -331,6 +332,40 @@ fn a_rof2_session_enters_a_zone() {
     // logout reaches it; anything else must end cleanly.
     let camped_out = logging_out.load(Ordering::Relaxed);
     assert!(outcome.is_ok() || camped_out, "{outcome:?}");
+}
+
+/// How many items an update holds and in which places, never their names.
+fn print_inventory(update: &eq_network_game::inventory::InventoryUpdate) {
+    use eq_network_game::inventory::InventoryUpdate;
+    let (label, items) = match update {
+        InventoryUpdate::Snapshot(items) => ("snapshot", items),
+        InventoryUpdate::Set(items) => ("set", items),
+        InventoryUpdate::Cursor(items) => ("cursor", items),
+        other => {
+            println!(
+                "inventory update {}",
+                format!("{other:?}").chars().take(12).collect::<String>()
+            );
+            return;
+        }
+    };
+    let worn = items
+        .iter()
+        .filter(|item| (0..=21).contains(&item.slot.0))
+        .count();
+    let carried = items
+        .iter()
+        .filter(|item| (22..=29).contains(&item.slot.0))
+        .count();
+    let contents = items
+        .iter()
+        .filter(|item| (251..=340).contains(&item.slot.0))
+        .count();
+    let bank = items.iter().filter(|item| item.slot.0 >= 2000).count();
+    println!(
+        "inventory {label}: {} items, worn/ammo {worn}, carried {carried}, in bags {contents}, bank {bank}",
+        items.len()
+    );
 }
 
 /// What kind of line a record is, without its text.

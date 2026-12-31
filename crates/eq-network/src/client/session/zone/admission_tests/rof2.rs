@@ -497,8 +497,9 @@ const IDLE: Duration = Duration::from_millis(1500);
 const ENTRY: [u16; 5] = [0x5089, 0x35fa, 0x345d, 0x0971, 0x7dfc];
 
 /// What an admitted `RoF2` player is offered: what is built.
-const OFFERED: [Capability; 9] = [
+const OFFERED: [Capability; 10] = [
     Capability::Casting,
+    Capability::Inventory,
     Capability::Moving,
     Capability::Targeting,
     Capability::Combat,
@@ -827,6 +828,13 @@ fn an_admitted_rof2_session_hands_the_host_its_news_and_combat_and_dies_in_place
             "spell",
             "resources",
             "death",
+            // The inventory feature tells the host the purse again as each
+            // coin message settles it.
+            "coins",
+            "coins",
+            "coins",
+            "coins",
+            "coins",
         ]
     );
     for opcode in [
