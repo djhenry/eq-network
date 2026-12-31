@@ -180,6 +180,8 @@ pub mod rof2_raid;
 #[cfg(feature = "rof2")]
 pub mod rof2_requests;
 #[cfg(feature = "rof2")]
+pub mod rof2_same_body;
+#[cfg(feature = "rof2")]
 pub mod rof2_socials;
 #[cfg(feature = "rof2")]
 pub mod rof2_spellbook;

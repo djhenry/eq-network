@@ -844,7 +844,7 @@ mod tests {
             "this client generation cannot hand off between zones yet"
         );
         drop(log);
-        // A chat line is built and a jump is not.
+        // A chat line is built and a request `RoF2` has no number for is not.
         let say = Request::Command(eq_network_game::command::GameCommand::SendChat(
             OutboundChat::Say("Hail".into()),
         ));
@@ -852,7 +852,9 @@ mod tests {
         assert_eq!(Rof2.encode(&say, PLAYER).unwrap().opcode, 0x2b2d);
         #[cfg(not(feature = "rof2"))]
         assert!(Rof2.encode(&say, PLAYER).is_err());
-        let refused = Rof2.encode(&Request::Jump, PLAYER).unwrap_err();
+        #[cfg(feature = "rof2")]
+        assert_eq!(Rof2.encode(&Request::Jump, PLAYER).unwrap().opcode, 0x31f4);
+        let refused = Rof2.encode(&Request::MoveLog, PLAYER).unwrap_err();
         assert!(
             refused
                 .to_string()

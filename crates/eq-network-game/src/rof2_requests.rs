@@ -261,7 +261,7 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
         Request::Command(command) => {
             crate::command::encode(crate::GameDialect::Rof2, command, sender.name)
         }
-        other => anyhow::bail!("this client generation cannot send {other:?} yet"),
+        other => crate::rof2_same_body::encode(other, sender),
     }
 }
 
@@ -468,8 +468,8 @@ mod tests {
 
     #[test]
     fn a_request_with_no_arm_is_refused_by_name() {
-        let error = encode(&Request::TrackingList, PLAYER).unwrap_err();
-        assert!(error.to_string().contains("TrackingList"), "{error}");
+        let error = encode(&Request::MoveLog, PLAYER).unwrap_err();
+        assert!(error.to_string().contains("MoveLog"), "{error}");
     }
 
     #[test]
