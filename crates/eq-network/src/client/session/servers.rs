@@ -2400,7 +2400,7 @@ impl ServerType for EqEmuRof2 {
     /// The items the player holds are read from the `RoF2` item packets, and
     /// a move goes out on `OP_MoveItem` under `EQEmu`'s placement rules
     /// (inferred). A merchant's window, stock, purchases and sales are read
-    /// and sent on `RoF2`'s own layouts. Coins, meals, splitting, poison and the
+    /// and sent on `RoF2`'s own layouts, and coins move on `OP_MoveCoin`. Meals, splitting, poison and the
     /// cursor's drop are not offered until their `RoF2` packets are built.
     fn inventory(&self, setup: &Setup<'_>) -> Provided {
         shared::inventory_under(
@@ -2410,7 +2410,7 @@ impl ServerType for EqEmuRof2 {
                 items: true,
                 poisoning: false,
                 ground_drop: false,
-                coins: false,
+                coins: true,
                 merchants: true,
                 meals: false,
                 splitting: false,

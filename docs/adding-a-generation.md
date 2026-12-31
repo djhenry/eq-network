@@ -106,7 +106,7 @@ With the feature on, the state is:
   corpse's entity) and an item taken from it (`OP_LootItem`, 20 bytes, the first place being the
   server's slot 23), and a merchant's window, purchase, sale and close (`rof2_merchant`:
   `OP_ShopRequest` 24 bytes, `OP_ShopPlayerBuy` 32, `OP_ShopPlayerSell` 20 with the item's place as a
-  typeless slot, `OP_ShopEnd` 8), all inferred from
+  typeless slot, `OP_ShopEnd` 8) and a coin move (`OP_MoveCoin`, 20 bytes, Titanium's body under `RoF2`'s opcode, since its patch leaves the struct untranslated), all inferred from
   `EQEmu`'s source. A door click goes out on `OP_ClickDoor` (0x3a8f, the same 16 bytes as
   Titanium's, inferred) and carries the cursor item; it was not tried live. `/who all` goes out on `OP_WhoAllRequest` (156 bytes, 64 more than
   Titanium's, with a closing scope word) and its answer (`OP_WhoAllResponse`, `rof2_who`) reads
@@ -128,8 +128,8 @@ With the feature on, the state is:
   the gap log, not guessed. A live run on a `RoF2` `EQEmu` world loaded the test character's seven
   items with no gap; a move was not tried live. A merchant's stock is read from item packets of kind 0x64 (list slot, price and
   units left in the header; the server's -1 for an unlimited supply is read as no count), and its window,
-  purchase, sale and removal answers from `rof2_merchant`; none was tried live, and the purse (`OP_MoneyUpdate`)
-  is not read yet, so coins are not offered. Poison and trading are not built.
+  purchase, sale and removal answers from `rof2_merchant`; none was tried live. Destroying coins from the cursor is not offered, because that way of sending it
+  is evidenced only for Titanium. Poison and trading are not built.
 - Every other packet layout refuses it ("not built for RoF2 yet"). Program rules without a read are
   `None`, or Titanium's value on an arm of its own commented `inferred for RoF2 (6.489)`.
   Recording checklist item 6.489 is the list of those reads: grep the token. A read replaces one

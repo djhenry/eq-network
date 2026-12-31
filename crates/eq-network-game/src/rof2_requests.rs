@@ -187,6 +187,7 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
         Request::MoveItem { from, to, quantity } => {
             crate::rof2_inventory::move_item(*from, *to, *quantity)
         }
+        Request::MoveCoins(transfer) => transfer.encode_rof2(),
         // Each command family has its own `RoF2` arm in the encoder, and
         // refuses by name where it has none.
         Request::Command(command) => {
@@ -231,6 +232,27 @@ mod tests {
         let on = auto_attack(true).unwrap();
         assert_eq!((on.opcode, on.body), (0x109d, vec![1, 0, 0, 0]));
         assert_eq!(auto_attack(false).unwrap().body, [0; 4]);
+    }
+
+    #[test]
+    fn a_coin_move_goes_out_on_rofs_opcode_and_a_destruction_is_refused() {
+        use crate::money::{Coin, CoinDestroy, CoinPlace, CoinTransfer};
+        let transfer = CoinTransfer {
+            from: CoinPlace::Purse,
+            to: CoinPlace::Bank,
+            coin: Coin::Gold,
+            into: Coin::Gold,
+            amount: 3,
+        };
+        let sent = encode(&Request::MoveCoins(transfer), PLAYER).unwrap();
+        assert_eq!((sent.opcode, sent.body.len()), (0x0bcf, 20));
+        // Coin destruction is not sent: its way of going out is evidenced
+        // only for Titanium.
+        let destroy = CoinDestroy {
+            coin: Coin::Gold,
+            amount: 1,
+        };
+        assert!(encode(&Request::DestroyCoins(destroy), PLAYER).is_err());
     }
 
     #[test]
