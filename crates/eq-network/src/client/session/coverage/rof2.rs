@@ -139,6 +139,13 @@ fn items(opcode: u16) -> Option<ServerMessage> {
         // request (the corpse's items come in the item packet above).
         0x0adf => sent("OP_LootRequest", ROF2, Read(&[Zone])),
         0x4dc9 => sent("OP_LootItem", ROF2, Read(&[Zone])),
+        // A merchant's window and what it sold or lost (its stock comes in
+        // the item packet above).
+        0x4fed => sent("OP_ShopRequest", ROF2, Read(&[Zone])),
+        0x0ddd => sent("OP_ShopPlayerBuy", ROF2, Read(&[Zone])),
+        0x791b => sent("OP_ShopPlayerSell", ROF2, Read(&[Zone])),
+        0x3196 => sent("OP_ShopEndConfirm", ROF2, Read(&[Zone])),
+        0x724f => sent("OP_ShopDelItem", ROF2, Read(&[Zone])),
         _ => return None,
     })
 }

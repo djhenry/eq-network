@@ -95,7 +95,7 @@ With the feature on, the state is:
   login from `EQ_LIVE_*`). The only thing that run changed was the login info's length. The
   zone's other messages the session does not read yet are counted as gaps.
 - The `Rof2` wire keeps the refusing defaults for what is not built. `EqEmuRof2` offers twelve
-  features: the spawn table, moving, targeting, combat, looting, casting, inventory, talking, camping,
+  features: the spawn table, moving, targeting, combat, looting, casting, inventory (with its merchants), talking, camping,
   doors, who and posture. It copies no `EqEmu` rule except the stock combat rules, the move rule (its `RoF2` patch only
   renumbers the slots) and the two looting rules (the server's own), shared until a `RoF2`
   server is read.
@@ -104,7 +104,9 @@ With the feature on, the state is:
   (`OP_TargetMouse`), a consider (`OP_Consider`, exactly 20 bytes) and auto-attack
   (`OP_AutoAttack`) and a memorized gem's cast (`OP_CastSpell`, 44 bytes), a corpse's open and close (`OP_LootRequest`, `OP_EndLootRequest`, the
   corpse's entity) and an item taken from it (`OP_LootItem`, 20 bytes, the first place being the
-  server's slot 23), all inferred from
+  server's slot 23), and a merchant's window, purchase, sale and close (`rof2_merchant`:
+  `OP_ShopRequest` 24 bytes, `OP_ShopPlayerBuy` 32, `OP_ShopPlayerSell` 20 with the item's place as a
+  typeless slot, `OP_ShopEnd` 8), all inferred from
   `EQEmu`'s source. A door click goes out on `OP_ClickDoor` (0x3a8f, the same 16 bytes as
   Titanium's, inferred) and carries the cursor item; it was not tried live. `/who all` goes out on `OP_WhoAllRequest` (156 bytes, 64 more than
   Titanium's, with a closing scope word) and its answer (`OP_WhoAllResponse`, `rof2_who`) reads
@@ -124,7 +126,10 @@ With the feature on, the state is:
   22, bag contents behind each bag), as `from_eqmac` does for `EQMac`. A place the vocabulary has
   no address for (the power source, general slots 9 and 10, the sixth augment socket) is counted in
   the gap log, not guessed. A live run on a `RoF2` `EQEmu` world loaded the test character's seven
-  items with no gap; a move was not tried live. Poison, merchants, loot and trading are not built.
+  items with no gap; a move was not tried live. A merchant's stock is read from item packets of kind 0x64 (list slot, price and
+  units left in the header; the server's -1 for an unlimited supply is read as no count), and its window,
+  purchase, sale and removal answers from `rof2_merchant`; none was tried live, and the purse (`OP_MoneyUpdate`)
+  is not read yet, so coins are not offered. Poison and trading are not built.
 - Every other packet layout refuses it ("not built for RoF2 yet"). Program rules without a read are
   `None`, or Titanium's value on an arm of its own commented `inferred for RoF2 (6.489)`.
   Recording checklist item 6.489 is the list of those reads: grep the token. A read replaces one

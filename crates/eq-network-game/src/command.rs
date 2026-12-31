@@ -1382,6 +1382,7 @@ pub(crate) fn titanium_stance(spawn_id: u16, appearance: u32) -> Result<EncodedC
 #[cfg(feature = "rof2")]
 fn encode_rof2_trade(command: &GameCommand) -> Result<EncodedCommand> {
     use crate::rof2_loot as loot;
+    use crate::rof2_merchant as shop;
     let (opcode, body) = match command {
         GameCommand::Looting(Stamped {
             command: LootCommand::Open { corpse_id, .. },
@@ -1405,6 +1406,55 @@ fn encode_rof2_trade(command: &GameCommand) -> Result<EncodedCommand> {
             command: LootCommand::End { corpse_id, .. },
             ..
         }) => (loot::END_OPCODE, loot::end(*corpse_id)?.to_vec()),
+        GameCommand::Merchant(Stamped {
+            command:
+                MerchantCommand::Shop {
+                    merchant_id,
+                    own_id,
+                    open,
+                    ..
+                },
+            ..
+        }) if *open => (
+            shop::REQUEST_OPCODE,
+            shop::request(*merchant_id, *own_id, true)?.to_vec(),
+        ),
+        GameCommand::Merchant(Stamped {
+            command:
+                MerchantCommand::Shop {
+                    merchant_id,
+                    own_id,
+                    ..
+                },
+            ..
+        }) => (shop::END_OPCODE, shop::end(*merchant_id, *own_id)?.to_vec()),
+        GameCommand::Merchant(Stamped {
+            command:
+                MerchantCommand::Buy {
+                    merchant_id,
+                    own_id,
+                    slot,
+                    quantity,
+                    ..
+                },
+            ..
+        }) => (
+            shop::BUY_OPCODE,
+            shop::buy(*merchant_id, *own_id, *slot, *quantity)?.to_vec(),
+        ),
+        GameCommand::Merchant(Stamped {
+            command:
+                MerchantCommand::Sell {
+                    merchant_id,
+                    slot,
+                    quantity,
+                    ..
+                },
+            ..
+        }) => (
+            shop::SELL_OPCODE,
+            shop::sell(*merchant_id, *slot, *quantity)?.to_vec(),
+        ),
         _ => anyhow::bail!("not built for RoF2 yet"),
     };
     Ok(EncodedCommand { opcode, body })

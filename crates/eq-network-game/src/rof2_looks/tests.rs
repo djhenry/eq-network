@@ -301,8 +301,11 @@ fn rof2s_zone_decoder_reads_exactly_its_listed_numbers() {
     // other says nothing.
     for opcode in 0..=u16::MAX {
         let messages = rof2(opcode, &[0xa5]);
-        if opcode == crate::rof2_loot_titles::LOOT_COMPLETE_OPCODE {
-            // The loot close reads any body, as Titanium's does (6.552).
+        if opcode == crate::rof2_loot_titles::LOOT_COMPLETE_OPCODE
+            || opcode == crate::rof2_merchant::END_CONFIRM_OPCODE
+        {
+            // The loot close and the merchant's close read any body, as
+            // Titanium's do.
             assert!(
                 matches!(messages.as_slice(), [Message::Event(_)]),
                 "{opcode:#06x}"

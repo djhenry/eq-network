@@ -20,7 +20,7 @@ use crate::inventory::{
     ItemPlacement, AUGMENT_SOCKETS,
 };
 use crate::items::{ItemDetails, ItemStat};
-use crate::read::{byte, signed_half, signed_word, span, word};
+use crate::read::{byte, half, signed_half, signed_word, span, word};
 use anyhow::{bail, ensure, Context, Result};
 use std::collections::BTreeSet;
 
@@ -245,6 +245,44 @@ pub fn corpse_item(opcode: u16, body: &[u8]) -> Result<Option<(u16, InventoryIte
     item.slot = InventorySlot(i32::from(slot));
     item.augments = record.augments;
     Ok(Some((slot, item)))
+}
+
+/// `RoF2`'s `ItemPacketMerchant` kind of `OP_ItemPacket`.
+const MERCHANT_KIND: u32 = 0x64;
+/// The kind of place a merchant's stock is addressed by (`typeMerchant`).
+const MERCHANT_TYPE: u8 = 9;
+
+/// `OP_ItemPacket` of kind `ItemPacketMerchant`: one item in a merchant's
+/// stock, with the list slot, the unit price and the units left that its
+/// header names (`SerializeItem`). None for another opcode or kind. A count
+/// that reads negative is the server's unlimited, which is left as zero as
+/// Titanium's reader leaves it.
+///
+/// # Errors
+/// Rejects a truncated item, or one whose header is not a merchant's.
+pub fn merchant_item(opcode: u16, body: &[u8]) -> Result<Option<crate::merchant::MerchantItem>> {
+    if opcode != ITEM_PACKET_OPCODE || word(body, 0)? != MERCHANT_KIND {
+        return Ok(None);
+    }
+    ensure!(body.len() <= MAX_BYTES, "inventory packet too large");
+    let header = body.get(4..).context("truncated merchant item")?;
+    ensure!(
+        byte(header, 25)? == MERCHANT_TYPE,
+        "merchant item is not in a merchant's list"
+    );
+    let slot = u32::from(half(header, 26)?);
+    let price = word(header, 32)?;
+    let count = i32::from_le_bytes(word(header, 36)?.to_le_bytes());
+    let record = Walk::new(body, 4).item(0)?;
+    let mut item = record.item;
+    item.slot = InventorySlot(0);
+    item.augments = record.augments;
+    Ok(Some(crate::merchant::MerchantItem {
+        slot,
+        price,
+        quantity: u32::try_from(count.max(0))?,
+        item,
+    }))
 }
 
 /// The items read so far, in their places.

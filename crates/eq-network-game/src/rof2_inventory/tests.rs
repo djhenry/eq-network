@@ -370,3 +370,42 @@ fn a_loot_item_outside_a_corpse_is_refused_and_other_packets_are_not_loot() {
         None
     );
 }
+
+fn stocked(place: (u8, u16, u16), price: u32, count: i32) -> Vec<u8> {
+    let mut item = Made::new(place, 5001, "Rat Ear").pack();
+    item[32..36].copy_from_slice(&price.to_le_bytes());
+    item[36..40].copy_from_slice(&count.to_le_bytes());
+    packet(0x64, &item)
+}
+
+#[test]
+fn a_merchants_item_carries_its_list_slot_price_and_count() {
+    let stock = merchant_item(ITEM_PACKET_OPCODE, &stocked((9, 7, 0xffff), 1250, 3))
+        .expect("reads")
+        .expect("a merchant item");
+    assert_eq!((stock.slot, stock.price, stock.quantity), (7, 1250, 3));
+    assert_eq!(stock.item.details.id, 5001);
+    // The server's -1 is an unlimited supply, which has no count to keep.
+    let endless = merchant_item(ITEM_PACKET_OPCODE, &stocked((9, 8, 0xffff), 5, -1))
+        .unwrap()
+        .unwrap();
+    assert_eq!(endless.quantity, 0);
+}
+
+#[test]
+fn an_item_outside_a_merchants_list_is_refused_and_other_packets_are_not_stock() {
+    for kind in [0, 1, 11] {
+        assert!(
+            merchant_item(ITEM_PACKET_OPCODE, &stocked((kind, 7, 0xffff), 1, 1)).is_err(),
+            "{kind}"
+        );
+    }
+    let mut other = stocked((9, 7, 0xffff), 1, 1);
+    other[0] = 0x66;
+    assert_eq!(merchant_item(ITEM_PACKET_OPCODE, &other).unwrap(), None);
+    assert_eq!(
+        merchant_item(MOVE_ITEM_OPCODE, &stocked((9, 7, 0xffff), 1, 1)).unwrap(),
+        None
+    );
+    assert!(merchant_item(ITEM_PACKET_OPCODE, &stocked((9, 7, 0xffff), 1, 1)[..30]).is_err());
+}

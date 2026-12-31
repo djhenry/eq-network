@@ -4,7 +4,7 @@ use super::{action, unreadable, Message, Part};
 use crate::world::WorldEvent;
 
 /// The numbers [`read`] reads, for the session's coverage table.
-pub const READS: [u16; 75] = [
+pub const READS: [u16; 80] = [
     crate::rof2_inventory::MOVE_ITEM_OPCODE,
     crate::rof2_inventory::DELETE_ITEM_OPCODE,
     crate::rof2_inventory::DELETE_CHARGE_OPCODE,
@@ -75,6 +75,11 @@ pub const READS: [u16; 75] = [
     crate::rof2_notices::BANKER_CHANGE_OPCODE,
     crate::rof2_loot::REQUEST_OPCODE,
     crate::rof2_loot::ITEM_OPCODE,
+    crate::rof2_merchant::REQUEST_OPCODE,
+    crate::rof2_merchant::BUY_OPCODE,
+    crate::rof2_merchant::SELL_OPCODE,
+    crate::rof2_merchant::END_CONFIRM_OPCODE,
+    crate::rof2_merchant::DELETE_OPCODE,
     crate::rof2_loot_titles::MONEY_OPCODE,
     crate::rof2_loot_titles::LOOT_COMPLETE_OPCODE,
     crate::rof2_loot_titles::SURNAME_OPCODE,
@@ -127,6 +132,7 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
     };
     inventory(opcode, body)
         .or_else(|| loot(opcode, body))
+        .or_else(|| merchant(opcode, body))
         .or_else(|| events(crate::rof2_news::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_looks::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_buffs::read(opcode, body), Part::World))
@@ -145,6 +151,39 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
 fn loot(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
     match crate::rof2_loot::read(opcode, body) {
         Ok(Some(update)) => Some(vec![Message::Event(WorldEvent::Loot(update))]),
+        Ok(None) => None,
+        Err(error) => Some(vec![unreadable(Part::World, &error)]),
+    }
+}
+
+/// What a merchant's packet says: its window, its stock and what it sold.
+/// A stock item has no serial number, so the merchant's feature takes it
+/// as the merchant's.
+fn merchant(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
+    use crate::rof2_merchant::Read;
+    match crate::rof2_inventory::merchant_item(opcode, body) {
+        Ok(Some(item)) => {
+            return Some(vec![Message::MerchantView {
+                serial: None,
+                length: body.len(),
+                item: Ok(Box::new(item)),
+            }])
+        }
+        Ok(None) => {}
+        Err(error) => {
+            return Some(vec![Message::MerchantView {
+                serial: None,
+                length: body.len(),
+                item: Err(error.to_string()),
+            }])
+        }
+    }
+    match crate::rof2_merchant::read(opcode, body) {
+        Ok(Some(Read::Update(update))) => Some(vec![Message::Event(WorldEvent::Merchant(update))]),
+        Ok(Some(Read::Scoped(merchant_id, update))) => Some(vec![Message::MerchantScoped {
+            merchant_id,
+            update,
+        }]),
         Ok(None) => None,
         Err(error) => Some(vec![unreadable(Part::World, &error)]),
     }
