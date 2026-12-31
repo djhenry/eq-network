@@ -190,6 +190,7 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
         Request::MoveCoins(transfer) => transfer.encode_rof2(),
         Request::InviteToGroup { name, .. } => crate::rof2_group::invite(name, sender.name),
         Request::FollowGroup(inviter) => crate::rof2_group::follow(inviter, sender.name),
+        Request::Pet { command, target } => Ok(crate::rof2_pets::command(*command, *target)),
         Request::Disband => crate::rof2_group::disband(sender.name),
         // Each command family has its own `RoF2` arm in the encoder, and
         // refuses by name where it has none.

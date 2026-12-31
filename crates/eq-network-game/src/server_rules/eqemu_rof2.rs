@@ -76,7 +76,10 @@ pub(super) const RULES: ServerRules = ServerRules {
         GroupRequests::Stock,
         "as on EQEmu: the invitation, follow and disband go at any time (zone/client_packet.cpp Handle_OP_GroupInvite)",
     ),
-    pet_orders: unused(PetOrders::Classic, PLACEHOLDER),
+    pet_orders: assumed(
+        PetOrders::Expanded,
+        "as on EQEmu: every order is taken (zone/client_packet.cpp Handle_OP_PetCommands)",
+    ),
     station_items: unused(StationItems::All, PLACEHOLDER),
     combine_clear: unused(CombineClear::AfterReset, PLACEHOLDER),
     bandage_stock: unused(BandageStock::Unwatched, PLACEHOLDER),

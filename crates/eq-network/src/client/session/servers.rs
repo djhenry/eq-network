@@ -2390,6 +2390,13 @@ impl ServerType for EqEmuRof2 {
         offer(Box::new(Stances))
     }
 
+    /// Orders to the player's pet go out on `OP_PetCommands` with the
+    /// server's own numbers, and the pet's buffs are read (inferred from
+    /// `EQEmu`'s source; no order was tried on a live pet).
+    fn pets(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::pets(self.rules()))
+    }
+
     /// An invitation, joining and leaving go out on `OP_GroupInvite`,
     /// `OP_GroupFollow` and `OP_GroupDisband`, and the invitations, roster
     /// and departures are read (inferred from `EQEmu`'s source). Declining

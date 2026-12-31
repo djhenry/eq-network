@@ -168,6 +168,8 @@ pub mod rof2_notices;
 #[cfg(not(feature = "rof2"))]
 mod rof2_off;
 #[cfg(feature = "rof2")]
+pub mod rof2_pets;
+#[cfg(feature = "rof2")]
 pub mod rof2_player;
 #[cfg(feature = "rof2")]
 pub mod rof2_pools;

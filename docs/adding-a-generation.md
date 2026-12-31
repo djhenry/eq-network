@@ -135,6 +135,11 @@ With the feature on, the state is:
   own), a join, a departure and the player's own disband are read. Declining is not sent, because the patch gives
   `OP_GroupCancelInvite` no number (0 in `patch_RoF2.conf`). All inferred from `EQEmu`'s source; none was tried live
   (the rule `group_requests` is answered as stock `EQEmu`).
+- Pets: an order goes out on `OP_PetCommands` as the 8-byte `PetCommand_Struct`, numbered as the server numbers it
+  (`PetCommand` in `common/emu_constants.h`; the patch copies the struct through, so these are not Titanium's numbers).
+  Sit and stand use the explicit `SitDown` and `StandUp` numbers, not the toggle. The pet's buffs were already read. Inferred
+  from `EQEmu`'s source; no order was tried on a live pet (`rofcheck` has none). The rule `pet_orders` is answered as stock
+  `EQEmu` (every order).
 - Every other packet layout refuses it ("not built for RoF2 yet"). Program rules without a read are
   `None`, or Titanium's value on an arm of its own commented `inferred for RoF2 (6.489)`.
   Recording checklist item 6.489 is the list of those reads: grep the token. A read replaces one
