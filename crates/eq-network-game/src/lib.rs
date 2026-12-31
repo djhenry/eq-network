@@ -174,6 +174,8 @@ pub mod rof2_player;
 #[cfg(feature = "rof2")]
 pub mod rof2_pools;
 #[cfg(feature = "rof2")]
+pub mod rof2_raid;
+#[cfg(feature = "rof2")]
 pub mod rof2_requests;
 #[cfg(feature = "rof2")]
 pub mod rof2_socials;

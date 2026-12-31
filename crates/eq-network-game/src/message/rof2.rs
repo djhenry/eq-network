@@ -4,7 +4,8 @@ use super::{action, unreadable, Message, Part};
 use crate::world::WorldEvent;
 
 /// The numbers [`read`] reads, for the session's coverage table.
-pub const READS: [u16; 85] = [
+pub const READS: [u16; 86] = [
+    crate::rof2_raid::UPDATE_OPCODE,
     crate::rof2_group::INVITE_OPCODE,
     crate::rof2_group::JOINED_OPCODE,
     crate::rof2_group::ROSTER_OPCODE,
@@ -139,6 +140,7 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
         .or_else(|| loot(opcode, body))
         .or_else(|| merchant(opcode, body))
         .or_else(|| group(opcode, body))
+        .or_else(|| raid(opcode, body))
         .or_else(|| events(crate::rof2_news::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_looks::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_buffs::read(opcode, body), Part::World))
@@ -167,6 +169,15 @@ fn loot(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
 fn group(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
     match crate::rof2_group::read(opcode, body) {
         Ok(Some(update)) => Some(vec![Message::Event(WorldEvent::Group(update))]),
+        Ok(None) => None,
+        Err(error) => Some(vec![unreadable(Part::World, &error)]),
+    }
+}
+
+/// What a raid update says: an invitation, the roster, a lock, a leader.
+fn raid(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
+    match crate::rof2_raid::read(opcode, body) {
+        Ok(Some(update)) => Some(vec![Message::Event(WorldEvent::Raid(update))]),
         Ok(None) => None,
         Err(error) => Some(vec![unreadable(Part::World, &error)]),
     }

@@ -2405,6 +2405,16 @@ impl ServerType for EqEmuRof2 {
         offer(shared::groups(self.rules()))
     }
 
+    /// An invitation, joining, leaving, locking, moving, the lead, removals,
+    /// the message of the day and a member's note go out on `OP_RaidInvite`,
+    /// and the invitations, roster, lock, leader and notes are read from
+    /// `OP_RaidUpdate` (inferred from `EQEmu`'s source). Declining an
+    /// invitation, the loot rules, early looters, delegation and Find PC are
+    /// not sent: the `RoF2` patch gives them no layout.
+    fn raids(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::raids())
+    }
+
     /// Opening a corpse, taking an item from it and closing it send the
     /// `RoF2` loot requests, and its items are read from the item packets
     /// (inferred), under `EQEmu`'s looting rules.

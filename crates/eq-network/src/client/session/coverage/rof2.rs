@@ -152,6 +152,8 @@ fn items(opcode: u16) -> Option<ServerMessage> {
         0x6194 => sent("OP_GroupUpdateB", ROF2, Read(&[Zone])),
         0x1ae5 => sent("OP_GroupDisbandYou", ROF2, Read(&[Zone])),
         0x74da => sent("OP_GroupDisbandOther", ROF2, Read(&[Zone])),
+        // The raid's invitations, roster, lock, leader and notes.
+        0x3973 => sent("OP_RaidUpdate", ROF2, Read(&[Zone])),
         _ => return None,
     })
 }

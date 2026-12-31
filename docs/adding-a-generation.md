@@ -140,6 +140,15 @@ With the feature on, the state is:
   Sit and stand use the explicit `SitDown` and `StandUp` numbers, not the toggle. The pet's buffs were already read. Inferred
   from `EQEmu`'s source; no order was tried on a live pet (`rofcheck` has none). The rule `pet_orders` is answered as stock
   `EQEmu` (every order).
+- Raids: `OP_RaidInvite` (0x55ac) carries every command and `OP_RaidUpdate` (0x3973) every update. `RoF2`'s
+  `RaidGeneral_Struct` is Titanium's with one extra word after the player's name (`unknown68`), so the leader's name, the
+  parameter and the member, message and note bytes lie four bytes later. `rof2_raid` widens a command built in Titanium's
+  layout and narrows an update before the shared reader takes it; the action numbers are the server's own
+  (`common/raid.h`). Invite, accept, leave, remove, lock, move, make leader, the message of the day and a member's note are
+  sent, and the invitation, creation, joins, removals, disband, lock, leader, message and note are read. The loot rules,
+  early looters, delegation, Find PC, the leadership banks and the refusal of a second invitation have no `RoF2` layout in
+  the patch and are neither sent nor read (a refusal is a `Request::RaidRefuse` that only Titanium encodes). All inferred
+  from `EQEmu`'s source; none was tried on a live raid.
 - Every other packet layout refuses it ("not built for RoF2 yet"). Program rules without a read are
   `None`, or Titanium's value on an arm of its own commented `inferred for RoF2 (6.489)`.
   Recording checklist item 6.489 is the list of those reads: grep the token. A read replaces one

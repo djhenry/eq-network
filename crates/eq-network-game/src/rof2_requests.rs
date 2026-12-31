@@ -190,6 +190,33 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
         Request::MoveCoins(transfer) => transfer.encode_rof2(),
         Request::InviteToGroup { name, .. } => crate::rof2_group::invite(name, sender.name),
         Request::FollowGroup(inviter) => crate::rof2_group::follow(inviter, sender.name),
+        Request::RaidInvite(name) => {
+            crate::raid::invite(name, sender.name).map(crate::rof2_raid::widen)
+        }
+        Request::RaidAccept(inviter) => {
+            crate::raid::accept(inviter, sender.name).map(crate::rof2_raid::widen)
+        }
+        Request::RaidLeave => {
+            crate::raid::remove(sender.name, sender.name).map(crate::rof2_raid::widen)
+        }
+        Request::RaidRemove(member) => {
+            crate::raid::remove(sender.name, member).map(crate::rof2_raid::widen)
+        }
+        Request::RaidLock(locked) => {
+            crate::raid::lock(sender.name, *locked).map(crate::rof2_raid::widen)
+        }
+        Request::RaidMove { member, group } => {
+            crate::raid::move_member(sender.name, member, *group).map(crate::rof2_raid::widen)
+        }
+        Request::RaidMakeLeader(member) => {
+            crate::raid::make_leader(sender.name, member).map(crate::rof2_raid::widen)
+        }
+        Request::RaidMotd(text) => {
+            crate::raid::motd(sender.name, text).map(crate::rof2_raid::widen)
+        }
+        Request::RaidNote { member, text } => {
+            crate::raid::note(sender.name, member, text).map(crate::rof2_raid::widen)
+        }
         Request::Pet { command, target } => Ok(crate::rof2_pets::command(*command, *target)),
         Request::Disband => crate::rof2_group::disband(sender.name),
         // Each command family has its own `RoF2` arm in the encoder, and

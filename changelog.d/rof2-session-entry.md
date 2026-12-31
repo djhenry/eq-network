@@ -5,7 +5,7 @@
   world answered on a live server; the 488 bytes built before drew no answer.
   The default build still refuses RoF2.
 - A `RoF2` session sends camp, logout, sit and stand, chat, a target, a consider,
-  auto-attack, a cast, a door click, a corpse's open, take and close, a merchant's open, buy, sell and close, a coin move, a group invitation, join and leave, a pet order, a `/who all`, an item move and the player's own position, reads
+  auto-attack, a cast, a door click, a corpse's open, take and close, a merchant's open, buy, sell and close, a coin move, a group invitation, join and leave, a pet order, a raid invitation, accept, leave, lock, move, lead, removal, message and note, a `/who all`, an item move and the player's own position, reads
   the character's items, and is offered the spawn table, moving, targeting, combat, looting,
-  casting, inventory (with merchants), talking, camping, doors, who and posture. Its speeds follow Titanium's rule, inferred.
+  casting, inventory (with merchants), talking, camping, doors, who, raids and posture. Its speeds follow Titanium's rule, inferred.
   The other commands are still refused.
