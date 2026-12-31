@@ -72,7 +72,10 @@ pub(super) const RULES: ServerRules = ServerRules {
     translocate_wait: unused(Duration::ZERO, PLACEHOLDER),
     sacrifice_wait: unused(None, PLACEHOLDER),
     anonymity_change: unused(AnonymityChange::AtOnce, PLACEHOLDER),
-    group_requests: unused(GroupRequests::Stock, PLACEHOLDER),
+    group_requests: assumed(
+        GroupRequests::Stock,
+        "as on EQEmu: the invitation, follow and disband go at any time (zone/client_packet.cpp Handle_OP_GroupInvite)",
+    ),
     pet_orders: unused(PetOrders::Classic, PLACEHOLDER),
     station_items: unused(StationItems::All, PLACEHOLDER),
     combine_clear: unused(CombineClear::AfterReset, PLACEHOLDER),

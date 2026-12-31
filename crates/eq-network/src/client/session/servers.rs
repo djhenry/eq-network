@@ -2390,6 +2390,14 @@ impl ServerType for EqEmuRof2 {
         offer(Box::new(Stances))
     }
 
+    /// An invitation, joining and leaving go out on `OP_GroupInvite`,
+    /// `OP_GroupFollow` and `OP_GroupDisband`, and the invitations, roster
+    /// and departures are read (inferred from `EQEmu`'s source). Declining
+    /// is not sent: the `RoF2` patch gives `OP_GroupCancelInvite` no number.
+    fn groups(&self, _setup: &Setup<'_>) -> Provided {
+        offer(shared::groups(self.rules()))
+    }
+
     /// Opening a corpse, taking an item from it and closing it send the
     /// `RoF2` loot requests, and its items are read from the item packets
     /// (inferred), under `EQEmu`'s looting rules.

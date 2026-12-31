@@ -146,6 +146,12 @@ fn items(opcode: u16) -> Option<ServerMessage> {
         0x791b => sent("OP_ShopPlayerSell", ROF2, Read(&[Zone])),
         0x3196 => sent("OP_ShopEndConfirm", ROF2, Read(&[Zone])),
         0x724f => sent("OP_ShopDelItem", ROF2, Read(&[Zone])),
+        // The group's invitations, roster and departures.
+        0x6110 => sent("OP_GroupInvite", ROF2, Read(&[Zone])),
+        0x3abb => sent("OP_GroupUpdate", ROF2, Read(&[Zone])),
+        0x6194 => sent("OP_GroupUpdateB", ROF2, Read(&[Zone])),
+        0x1ae5 => sent("OP_GroupDisbandYou", ROF2, Read(&[Zone])),
+        0x74da => sent("OP_GroupDisbandOther", ROF2, Read(&[Zone])),
         _ => return None,
     })
 }

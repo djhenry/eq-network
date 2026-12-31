@@ -188,6 +188,9 @@ pub fn encode(request: &Request, sender: Sender<'_>) -> Result<EncodedCommand> {
             crate::rof2_inventory::move_item(*from, *to, *quantity)
         }
         Request::MoveCoins(transfer) => transfer.encode_rof2(),
+        Request::InviteToGroup { name, .. } => crate::rof2_group::invite(name, sender.name),
+        Request::FollowGroup(inviter) => crate::rof2_group::follow(inviter, sender.name),
+        Request::Disband => crate::rof2_group::disband(sender.name),
         // Each command family has its own `RoF2` arm in the encoder, and
         // refuses by name where it has none.
         Request::Command(command) => {
@@ -253,6 +256,25 @@ mod tests {
             amount: 1,
         };
         assert!(encode(&Request::DestroyCoins(destroy), PLAYER).is_err());
+    }
+
+    #[test]
+    fn group_requests_go_out_on_rofs_opcodes_and_a_decline_is_refused() {
+        let invite = encode(
+            &Request::InviteToGroup {
+                name: "Friend".into(),
+                leading: false,
+            },
+            PLAYER,
+        )
+        .unwrap();
+        assert_eq!((invite.opcode, invite.body.len()), (0x6110, 148));
+        let follow = encode(&Request::FollowGroup("Leader".into()), PLAYER).unwrap();
+        assert_eq!((follow.opcode, &follow.body[..6]), (0x1649, &b"Leader"[..]));
+        let leave = encode(&Request::Disband, PLAYER).unwrap();
+        assert_eq!((leave.opcode, leave.body.len()), (0x4c10, 148));
+        // The patch gives the decline no number, so none is sent.
+        assert!(encode(&Request::DeclineGroup("Leader".into()), PLAYER).is_err());
     }
 
     #[test]

@@ -130,6 +130,11 @@ With the feature on, the state is:
   units left in the header; the server's -1 for an unlimited supply is read as no count), and its window,
   purchase, sale and removal answers from `rof2_merchant`; none was tried live. Destroying coins from the cursor is not offered, because that way of sending it
   is evidenced only for Titanium. Poison and trading are not built.
+- Groups: an invitation (`OP_GroupInvite`), joining (`OP_GroupFollow`) and leaving (`OP_GroupDisband`) go out as 148-byte
+  name records from `rof2_group`; the invitation, the roster (`OP_GroupUpdateB`, where the first record is the player's
+  own), a join, a departure and the player's own disband are read. Declining is not sent, because the patch gives
+  `OP_GroupCancelInvite` no number (0 in `patch_RoF2.conf`). All inferred from `EQEmu`'s source; none was tried live
+  (the rule `group_requests` is answered as stock `EQEmu`).
 - Every other packet layout refuses it ("not built for RoF2 yet"). Program rules without a read are
   `None`, or Titanium's value on an arm of its own commented `inferred for RoF2 (6.489)`.
   Recording checklist item 6.489 is the list of those reads: grep the token. A read replaces one

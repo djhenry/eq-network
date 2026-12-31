@@ -4,7 +4,12 @@ use super::{action, unreadable, Message, Part};
 use crate::world::WorldEvent;
 
 /// The numbers [`read`] reads, for the session's coverage table.
-pub const READS: [u16; 80] = [
+pub const READS: [u16; 85] = [
+    crate::rof2_group::INVITE_OPCODE,
+    crate::rof2_group::JOINED_OPCODE,
+    crate::rof2_group::ROSTER_OPCODE,
+    crate::rof2_group::DISBAND_YOU_OPCODE,
+    crate::rof2_group::DISBAND_OTHER_OPCODE,
     crate::rof2_inventory::MOVE_ITEM_OPCODE,
     crate::rof2_inventory::DELETE_ITEM_OPCODE,
     crate::rof2_inventory::DELETE_CHARGE_OPCODE,
@@ -133,6 +138,7 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
     inventory(opcode, body)
         .or_else(|| loot(opcode, body))
         .or_else(|| merchant(opcode, body))
+        .or_else(|| group(opcode, body))
         .or_else(|| events(crate::rof2_news::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_looks::read(opcode, body), Part::World))
         .or_else(|| one(crate::rof2_buffs::read(opcode, body), Part::World))
@@ -151,6 +157,16 @@ fn readers(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
 fn loot(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
     match crate::rof2_loot::read(opcode, body) {
         Ok(Some(update)) => Some(vec![Message::Event(WorldEvent::Loot(update))]),
+        Ok(None) => None,
+        Err(error) => Some(vec![unreadable(Part::World, &error)]),
+    }
+}
+
+/// What a group packet says: an invitation, the roster, and who joined or
+/// left.
+fn group(opcode: u16, body: &[u8]) -> Option<Vec<Message>> {
+    match crate::rof2_group::read(opcode, body) {
+        Ok(Some(update)) => Some(vec![Message::Event(WorldEvent::Group(update))]),
         Ok(None) => None,
         Err(error) => Some(vec![unreadable(Part::World, &error)]),
     }
